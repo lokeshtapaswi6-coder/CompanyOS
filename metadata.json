@@ -1,0 +1,6 @@
+{
+  "name": "CompanyOS",
+  "description": "Multi-company business management SaaS suite with isolated Executive/Admin and Employee Portal workspaces, RBAC, inventory, GST-ready invoicing, finance, payroll, tasks, reports, and usage-based custom plans.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,968 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTs(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // ---- Multi-Tenant Membership & RBAC Helpers ----
+    function companyPath(companyId) {
+      return /databases/$(database)/documents/companies/$(companyId);
+    }
+
+    function membershipPath(companyId, uid) {
+      return /databases/$(database)/documents/companies/$(companyId)/memberships/$(uid);
+    }
+
+    function rolePath(companyId, roleKey) {
+      return /databases/$(database)/documents/companies/$(companyId)/roles/$(roleKey);
+    }
+
+    function isBootstrappingOwner(companyId) {
+      return isSignedIn() &&
+        existsAfter(companyPath(companyId)) &&
+        getAfter(companyPath(companyId)).data.ownerId == request.auth.uid;
+    }
+
+    function isCompanyMember(companyId) {
+      return isSignedIn() &&
+        exists(membershipPath(companyId, request.auth.uid)) &&
+        get(membershipPath(companyId, request.auth.uid)).data.status == 'ACTIVE';
+    }
+
+    function memberRole(companyId) {
+      return get(membershipPath(companyId, request.auth.uid)).data.role;
+    }
+
+    function isCompanyOwner(companyId) {
+      return isCompanyMember(companyId) && memberRole(companyId) == 'OWNER';
+    }
+
+    function isCompanyAdmin(companyId) {
+      return isCompanyMember(companyId) && memberRole(companyId) in ['OWNER', 'ADMINISTRATOR'];
+    }
+
+    function hasRolePerm(companyId, flag) {
+      return isCompanyMember(companyId) && (
+        memberRole(companyId) == 'OWNER' || (
+          exists(rolePath(companyId, memberRole(companyId))) &&
+          get(rolePath(companyId, memberRole(companyId))).data[flag] == true
+        )
+      );
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserProfile(d) {
+      return d.userId is string && d.userId == request.auth.uid &&
+        isStr(d.displayName, 1, 100) &&
+        isStr(d.email, 3, 200) &&
+        (!('photoUrl' in d) || isStr(d.photoUrl, 0, 500)) &&
+        (!('lastActiveCompanyId' in d) || isStr(d.lastActiveCompanyId, 0, 128)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidCompanyLink(d, companyId) {
+      return d.companyId is string && d.companyId == companyId &&
+        isStr(d.companyName, 1, 120) &&
+        isStr(d.category, 1, 60) &&
+        isStr(d.operatingMode, 1, 60) &&
+        d.role in ['OWNER', 'ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'] &&
+        d.status in ['ACTIVE', 'INACTIVE'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidCompany(d) {
+      return isStr(d.ownerId, 1, 128) &&
+        isStr(d.name, 1, 120) &&
+        (!('legalName' in d) || isStr(d.legalName, 0, 160)) &&
+        isStr(d.category, 1, 60) &&
+        isStr(d.operatingMode, 1, 60) &&
+        (!('contactEmail' in d) || isStr(d.contactEmail, 0, 200)) &&
+        (!('contactPhone' in d) || isStr(d.contactPhone, 0, 40)) &&
+        (!('address' in d) || isStr(d.address, 0, 300)) &&
+        (!('taxId' in d) || isStr(d.taxId, 0, 60)) &&
+        isStr(d.currencyCode, 3, 3) &&
+        isStr(d.currencySymbol, 1, 5) &&
+        d.taxRegime in ['GST', 'SALES_TAX', 'VAT', 'NONE'] &&
+        d.defaultTaxRateBps is int && d.defaultTaxRateBps >= 0 && d.defaultTaxRateBps <= 5000 &&
+        d.fiscalYearStartMonth is int && d.fiscalYearStartMonth >= 1 && d.fiscalYearStartMonth <= 12 &&
+        isStr(d.invoicePrefix, 1, 12) &&
+        d.nextInvoiceNumber is int && d.nextInvoiceNumber >= 1 &&
+        d.planTier in ['FREE', 'PRO', 'PREMIUM', 'CUSTOM'] &&
+        d.status in ['ACTIVE', 'ARCHIVED'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidMembership(d, companyId, memberUid) {
+      return d.companyId == companyId &&
+        d.userId == memberUid &&
+        isStr(d.email, 3, 200) &&
+        isStr(d.displayName, 1, 120) &&
+        d.role in ['OWNER', 'ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'] &&
+        (!('employeeId' in d) || isStr(d.employeeId, 0, 128)) &&
+        d.status in ['ACTIVE', 'INACTIVE'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidRoleConfig(d, companyId, roleId) {
+      return d.companyId == companyId &&
+        d.roleKey == roleId &&
+        d.roleKey in ['OWNER', 'ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'] &&
+        isStr(d.label, 1, 60) &&
+        d.financialDataRead is bool && d.financialDataWrite is bool &&
+        d.employeesRead is bool && d.employeesWrite is bool &&
+        d.payrollRead is bool && d.payrollWrite is bool &&
+        d.inventoryRead is bool && d.inventoryWrite is bool &&
+        d.invoicesRead is bool && d.invoicesWrite is bool &&
+        d.reportsRead is bool &&
+        d.settingsWrite is bool &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidSubscription(d, companyId) {
+      return d.companyId == companyId &&
+        d.planTier in ['FREE', 'PRO', 'PREMIUM', 'CUSTOM'] &&
+        d.billingCycle in ['MONTHLY', 'ANNUAL'] &&
+        d.maxEmployees is int && d.maxEmployees >= 1 &&
+        d.maxProducts is int && d.maxProducts >= 1 &&
+        d.maxBranches is int && d.maxBranches >= 1 &&
+        d.maxMonthlyInvoices is int && d.maxMonthlyInvoices >= 1 &&
+        d.maxWorkspaces is int && d.maxWorkspaces >= 1 &&
+        d.estimatedPriceMinor is int && d.estimatedPriceMinor >= 0 &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.paymentGatewayStatus == 'NOT_CONFIGURED_DEFERRED' &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidCustomPlanQuote(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.requestedByUid, 1, 128) &&
+        d.employeeCount is int && d.employeeCount >= 1 && d.employeeCount <= 50000 &&
+        d.skuCapacity is int && d.skuCapacity >= 100 && d.skuCapacity <= 1000000 &&
+        d.branchCount is int && d.branchCount >= 1 && d.branchCount <= 1000 &&
+        d.monthlyInvoiceVolume is int && d.monthlyInvoiceVolume >= 100 && d.monthlyInvoiceVolume <= 500000 &&
+        d.workspaceCount is int && d.workspaceCount >= 1 && d.workspaceCount <= 500 &&
+        d.extendedAuditRetention is bool &&
+        d.multiLevelApprovals is bool &&
+        d.customRoleTemplates is bool &&
+        d.billingCycle in ['MONTHLY', 'ANNUAL'] &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.estimatedMonthlyMinor is int && d.estimatedMonthlyMinor >= 0 &&
+        d.estimatedAnnualMinor is int && d.estimatedAnnualMinor >= 0 &&
+        d.discountPercent is int && d.discountPercent >= 0 && d.discountPercent <= 50 &&
+        d.status in ['DRAFT', 'QUOTE_REQUESTED'] &&
+        (!('notes' in d) || isStr(d.notes, 0, 600)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidEmployee(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.employeeCode, 1, 40) &&
+        isStr(d.fullName, 1, 120) &&
+        isStr(d.email, 3, 200) &&
+        (!('phone' in d) || isStr(d.phone, 0, 40)) &&
+        isStr(d.designation, 1, 100) &&
+        isStr(d.department, 1, 100) &&
+        isStr(d.joiningDate, 8, 20) &&
+        d.employmentStatus in ['ACTIVE', 'ON_LEAVE', 'INACTIVE'] &&
+        (!('linkedUid' in d) || isStr(d.linkedUid, 0, 128)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidCompensation(d, companyId, employeeId) {
+      return d.companyId == companyId &&
+        d.employeeId == employeeId &&
+        d.baseSalaryMinor is int && d.baseSalaryMinor >= 0 &&
+        d.allowancesMinor is int && d.allowancesMinor >= 0 &&
+        d.deductionsMinor is int && d.deductionsMinor >= 0 &&
+        d.payFrequency in ['MONTHLY', 'BIWEEKLY', 'WEEKLY'] &&
+        isStr(d.currencyCode, 3, 3) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidAttendance(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.employeeId, 1, 128) &&
+        isStr(d.employeeUid, 1, 128) &&
+        isStr(d.employeeName, 1, 120) &&
+        isStr(d.dateKey, 8, 12) &&
+        d.status in ['PRESENT', 'HALF_DAY', 'ABSENT', 'REMOTE'] &&
+        isStr(d.checkInTime, 1, 30) &&
+        (!('checkOutTime' in d) || isStr(d.checkOutTime, 0, 30)) &&
+        d.totalMinutes is int && d.totalMinutes >= 0 && d.totalMinutes <= 1440 &&
+        (!('notes' in d) || isStr(d.notes, 0, 300)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidLeave(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.employeeId, 1, 128) &&
+        isStr(d.employeeUid, 1, 128) &&
+        isStr(d.employeeName, 1, 120) &&
+        d.leaveType in ['CASUAL', 'SICK', 'EARNED', 'UNPAID'] &&
+        isStr(d.startDate, 8, 20) &&
+        isStr(d.endDate, 8, 20) &&
+        isStr(d.reason, 1, 500) &&
+        d.status in ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED'] &&
+        (!('reviewerUid' in d) || isStr(d.reviewerUid, 0, 128)) &&
+        (!('reviewNote' in d) || isStr(d.reviewNote, 0, 400)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidPayrollRun(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.periodKey, 7, 12) &&
+        d.employeeCount is int && d.employeeCount >= 0 &&
+        d.totalGrossMinor is int && d.totalGrossMinor >= 0 &&
+        d.totalDeductionsMinor is int && d.totalDeductionsMinor >= 0 &&
+        d.totalNetMinor is int && d.totalNetMinor >= 0 &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.status in ['DRAFT', 'APPROVED', 'PAID'] &&
+        isStr(d.createdByUid, 1, 128) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidPayslip(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.payrollRunId, 1, 128) &&
+        isStr(d.periodKey, 7, 12) &&
+        isStr(d.employeeId, 1, 128) &&
+        isStr(d.employeeUid, 1, 128) &&
+        isStr(d.employeeName, 1, 120) &&
+        d.baseSalaryMinor is int && d.baseSalaryMinor >= 0 &&
+        d.allowancesMinor is int && d.allowancesMinor >= 0 &&
+        d.deductionsMinor is int && d.deductionsMinor >= 0 &&
+        d.netPayMinor is int && d.netPayMinor >= 0 &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.status in ['DRAFT', 'APPROVED', 'PAID'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidProduct(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.name, 1, 140) &&
+        isStr(d.sku, 1, 60) &&
+        isStr(d.category, 1, 80) &&
+        d.purchasePriceMinor is int && d.purchasePriceMinor >= 0 &&
+        d.sellingPriceMinor is int && d.sellingPriceMinor >= 0 &&
+        d.stockQuantity is int && d.stockQuantity >= 0 &&
+        d.lowStockThreshold is int && d.lowStockThreshold >= 0 &&
+        d.taxRateBps is int && d.taxRateBps >= 0 && d.taxRateBps <= 5000 &&
+        isStr(d.unit, 1, 30) &&
+        d.status in ['ACTIVE', 'ARCHIVED'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidInventoryMovement(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.productId, 1, 128) &&
+        isStr(d.productName, 1, 140) &&
+        isStr(d.sku, 1, 60) &&
+        d.movementType in ['RESTOCK', 'SALE', 'ADJUSTMENT_IN', 'ADJUSTMENT_OUT', 'RETURN'] &&
+        d.quantityDelta is int &&
+        d.previousQuantity is int && d.previousQuantity >= 0 &&
+        d.newQuantity is int && d.newQuantity >= 0 &&
+        isStr(d.reason, 1, 300) &&
+        d.actorUid == request.auth.uid &&
+        isValidTs(d.createdAt);
+    }
+
+    function isValidCustomer(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.name, 1, 120) &&
+        (!('businessName' in d) || isStr(d.businessName, 0, 140)) &&
+        isStr(d.email, 0, 200) &&
+        (!('phone' in d) || isStr(d.phone, 0, 40)) &&
+        (!('billingAddress' in d) || isStr(d.billingAddress, 0, 300)) &&
+        (!('taxId' in d) || isStr(d.taxId, 0, 60)) &&
+        d.totalBilledMinor is int && d.totalBilledMinor >= 0 &&
+        d.outstandingMinor is int && d.outstandingMinor >= 0 &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidInvoice(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.invoiceNumber, 1, 40) &&
+        isStr(d.idempotencyKey, 1, 128) &&
+        isStr(d.customerId, 1, 128) &&
+        isStr(d.customerName, 1, 140) &&
+        (!('customerTaxId' in d) || isStr(d.customerTaxId, 0, 60)) &&
+        (!('customerAddress' in d) || isStr(d.customerAddress, 0, 300)) &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.taxRegime in ['GST', 'SALES_TAX', 'VAT', 'NONE'] &&
+        d.interStateGst is bool &&
+        d.subtotalMinor is int && d.subtotalMinor >= 0 &&
+        d.discountMinor is int && d.discountMinor >= 0 &&
+        d.cgstMinor is int && d.cgstMinor >= 0 &&
+        d.sgstMinor is int && d.sgstMinor >= 0 &&
+        d.igstMinor is int && d.igstMinor >= 0 &&
+        d.taxMinor is int && d.taxMinor >= 0 &&
+        d.grandTotalMinor is int && d.grandTotalMinor >= 0 &&
+        d.amountPaidMinor is int && d.amountPaidMinor >= 0 && d.amountPaidMinor <= d.grandTotalMinor &&
+        d.status in ['DRAFT', 'ISSUED', 'PARTIALLY_PAID', 'PAID', 'OVERDUE', 'VOID'] &&
+        isStr(d.issueDate, 8, 20) &&
+        isStr(d.dueDate, 8, 20) &&
+        (!('notes' in d) || isStr(d.notes, 0, 600)) &&
+        isStr(d.createdByUid, 1, 128) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidInvoiceItem(d, companyId) {
+      return d.companyId == companyId &&
+        (!('productId' in d) || isStr(d.productId, 0, 128)) &&
+        isStr(d.description, 1, 200) &&
+        (!('sku' in d) || isStr(d.sku, 0, 60)) &&
+        d.quantity is int && d.quantity >= 1 &&
+        d.unitPriceMinor is int && d.unitPriceMinor >= 0 &&
+        d.discountMinor is int && d.discountMinor >= 0 &&
+        d.taxRateBps is int && d.taxRateBps >= 0 && d.taxRateBps <= 5000 &&
+        d.lineTotalMinor is int && d.lineTotalMinor >= 0;
+    }
+
+    function isValidExpense(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.category, 1, 80) &&
+        isStr(d.vendor, 1, 120) &&
+        d.amountMinor is int && d.amountMinor >= 0 &&
+        d.taxMinor is int && d.taxMinor >= 0 &&
+        isStr(d.currencyCode, 3, 3) &&
+        isStr(d.paymentMethod, 1, 40) &&
+        isStr(d.expenseDate, 8, 20) &&
+        d.status in ['RECORDED', 'PAID', 'VOID'] &&
+        (!('notes' in d) || isStr(d.notes, 0, 500)) &&
+        isStr(d.createdByUid, 1, 128) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidTransaction(d, companyId) {
+      return d.companyId == companyId &&
+        d.transactionType in ['INCOME', 'EXPENSE', 'PAYMENT_RECEIVED', 'PAYROLL_PAYOUT'] &&
+        isStr(d.referenceType, 1, 40) &&
+        isStr(d.referenceId, 1, 128) &&
+        isStr(d.summary, 1, 240) &&
+        d.amountMinor is int && d.amountMinor >= 0 &&
+        isStr(d.currencyCode, 3, 3) &&
+        d.actorUid == request.auth.uid &&
+        isValidTs(d.createdAt);
+    }
+
+    function isValidTask(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.title, 1, 160) &&
+        (!('description' in d) || isStr(d.description, 0, 1000)) &&
+        (!('assigneeEmployeeId' in d) || isStr(d.assigneeEmployeeId, 0, 128)) &&
+        isStr(d.assigneeUid, 1, 128) &&
+        isStr(d.assigneeName, 1, 120) &&
+        isStr(d.creatorUid, 1, 128) &&
+        d.priority in ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] &&
+        isStr(d.dueDate, 8, 20) &&
+        d.status in ['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE'] &&
+        (!('employeeNote' in d) || isStr(d.employeeNote, 0, 500)) &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidNotification(d, companyId) {
+      return d.companyId == companyId &&
+        isStr(d.recipientUid, 1, 128) &&
+        d.senderUid == request.auth.uid &&
+        isStr(d.title, 1, 120) &&
+        isStr(d.message, 1, 500) &&
+        isStr(d.category, 1, 40) &&
+        d.status in ['UNREAD', 'READ'] &&
+        isValidTs(d.createdAt) &&
+        isValidTs(d.updatedAt);
+    }
+
+    function isValidAuditLog(d, companyId) {
+      return d.companyId == companyId &&
+        d.actorUid == request.auth.uid &&
+        d.actorRole in ['OWNER', 'ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'] &&
+        isStr(d.action, 1, 80) &&
+        isStr(d.targetType, 1, 60) &&
+        isStr(d.targetId, 1, 128) &&
+        isStr(d.summary, 1, 400) &&
+        isValidTs(d.createdAt);
+    }
+
+    // ---- Users & Fast Workspace Switcher Index ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'lastActiveCompanyId', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'lastActiveCompanyId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /companyLinks/{companyId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(companyId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(companyId) &&
+          incoming().keys().hasAll(['companyId', 'companyName', 'category', 'operatingMode', 'role', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['companyId', 'companyName', 'category', 'operatingMode', 'role', 'status', 'createdAt', 'updatedAt']) &&
+          isValidCompanyLink(incoming(), companyId) &&
+          (
+            (request.auth.uid == userId && incoming().role == 'OWNER' && isBootstrappingOwner(companyId)) ||
+            (isCompanyAdmin(companyId) && incoming().role in ['ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'])
+          );
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(companyId) &&
+          isValidCompanyLink(incoming(), companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (isCompanyAdmin(companyId) && incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'category', 'operatingMode', 'role', 'status', 'updatedAt'])) ||
+            (request.auth.uid == userId && incoming().role == existing().role && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']))
+          );
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(companyId) &&
+          (request.auth.uid == userId || isCompanyAdmin(companyId));
+      }
+    }
+
+    // ---- Companies & Strict Tenant-Isolated Subcollections ----
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && isCompanyMember(companyId);
+      allow list: if false;
+
+      allow create: if isSignedIn() && isValidId(companyId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().nextInvoiceNumber == 1 &&
+        incoming().planTier == 'FREE' &&
+        incoming().status == 'ACTIVE' &&
+        incoming().keys().hasAll(['ownerId', 'name', 'category', 'operatingMode', 'currencyCode', 'currencySymbol', 'taxRegime', 'defaultTaxRateBps', 'fiscalYearStartMonth', 'invoicePrefix', 'nextInvoiceNumber', 'planTier', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'legalName', 'category', 'operatingMode', 'contactEmail', 'contactPhone', 'address', 'taxId', 'currencyCode', 'currencySymbol', 'taxRegime', 'defaultTaxRateBps', 'fiscalYearStartMonth', 'invoicePrefix', 'nextInvoiceNumber', 'planTier', 'status', 'createdAt', 'updatedAt']) &&
+        isValidCompany(incoming());
+
+      allow update: if isValidId(companyId) &&
+        isValidCompany(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          (
+            (isCompanyOwner(companyId) || hasRolePerm(companyId, 'settingsWrite')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'legalName', 'category', 'operatingMode', 'contactEmail', 'contactPhone', 'address', 'taxId', 'currencyCode', 'currencySymbol', 'taxRegime', 'defaultTaxRateBps', 'fiscalYearStartMonth', 'invoicePrefix', 'status', 'updatedAt'])
+          ) ||
+          (
+            (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+            incoming().nextInvoiceNumber == existing().nextInvoiceNumber + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextInvoiceNumber', 'updatedAt'])
+          ) ||
+          (
+            isCompanyOwner(companyId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // Authoritative Memberships
+      match /memberships/{memberUid} {
+        allow get: if isValidId(companyId) && isValidId(memberUid) &&
+          (isSignedIn() && (request.auth.uid == memberUid || isCompanyAdmin(companyId)));
+        allow list: if isValidId(companyId) && isCompanyAdmin(companyId);
+
+        allow create: if isValidId(companyId) && isValidId(memberUid) &&
+          incoming().keys().hasAll(['companyId', 'userId', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['companyId', 'userId', 'email', 'displayName', 'role', 'employeeId', 'status', 'createdAt', 'updatedAt']) &&
+          isValidMembership(incoming(), companyId, memberUid) &&
+          (
+            (request.auth.uid == memberUid && incoming().role == 'OWNER' && isBootstrappingOwner(companyId)) ||
+            (isCompanyAdmin(companyId) && incoming().role in ['ADMINISTRATOR', 'MANAGER', 'EMPLOYEE'])
+          );
+
+        allow update: if isValidId(companyId) && isValidId(memberUid) &&
+          isValidMembership(incoming(), companyId, memberUid) &&
+          incoming().companyId == existing().companyId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (isCompanyOwner(companyId) && existing().role != 'OWNER' && incoming().role in ['ADMINISTRATOR', 'MANAGER', 'EMPLOYEE']) ||
+            (isCompanyAdmin(companyId) && existing().role in ['MANAGER', 'EMPLOYEE'] && incoming().role in ['MANAGER', 'EMPLOYEE'])
+          ) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'employeeId', 'status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Configurable Role Matrix
+      match /roles/{roleId} {
+        allow get: if isValidId(companyId) && isValidId(roleId) && isCompanyMember(companyId);
+        allow list: if isValidId(companyId) && isCompanyMember(companyId);
+
+        allow create: if isValidId(companyId) && isValidId(roleId) &&
+          isValidRoleConfig(incoming(), companyId, roleId) &&
+          (isBootstrappingOwner(companyId) || isCompanyOwner(companyId));
+
+        allow update: if isValidId(companyId) && isValidId(roleId) &&
+          isValidRoleConfig(incoming(), companyId, roleId) &&
+          isCompanyOwner(companyId) &&
+          roleId != 'OWNER' &&
+          incoming().companyId == existing().companyId &&
+          incoming().roleKey == existing().roleKey;
+
+        allow delete: if false;
+      }
+
+      // Subscriptions (Admin/Owner Only — Employees Blocked)
+      match /subscriptions/{subId} {
+        allow get: if isValidId(companyId) && isValidId(subId) && isCompanyAdmin(companyId);
+        allow list: if false;
+
+        allow create: if isValidId(companyId) && subId == 'current' &&
+          incoming().keys().hasAll(['companyId', 'planTier', 'billingCycle', 'maxEmployees', 'maxProducts', 'maxBranches', 'maxMonthlyInvoices', 'maxWorkspaces', 'estimatedPriceMinor', 'currencyCode', 'paymentGatewayStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['companyId', 'planTier', 'billingCycle', 'maxEmployees', 'maxProducts', 'maxBranches', 'maxMonthlyInvoices', 'maxWorkspaces', 'estimatedPriceMinor', 'currencyCode', 'paymentGatewayStatus', 'createdAt', 'updatedAt']) &&
+          isValidSubscription(incoming(), companyId) &&
+          (
+            (isBootstrappingOwner(companyId) && incoming().planTier == 'FREE') ||
+            isCompanyOwner(companyId)
+          );
+
+        allow update: if isValidId(companyId) && subId == 'current' &&
+          isValidSubscription(incoming(), companyId) &&
+          isCompanyOwner(companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'billingCycle', 'maxEmployees', 'maxProducts', 'maxBranches', 'maxMonthlyInvoices', 'maxWorkspaces', 'estimatedPriceMinor', 'currencyCode', 'paymentGatewayStatus', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      // Custom Usage-Based Enterprise Plan Quotes (Owner Only)
+      match /customPlanQuotes/{quoteId} {
+        allow get: if isValidId(companyId) && isValidId(quoteId) && isCompanyOwner(companyId);
+        allow list: if isValidId(companyId) && isCompanyOwner(companyId);
+
+        allow create: if isValidId(companyId) && isValidId(quoteId) &&
+          isCompanyOwner(companyId) &&
+          incoming().requestedByUid == request.auth.uid &&
+          isValidCustomPlanQuote(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(quoteId) &&
+          isValidCustomPlanQuote(incoming(), companyId) &&
+          isCompanyOwner(companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().requestedByUid == existing().requestedByUid;
+
+        allow delete: if isValidId(companyId) && isValidId(quoteId) &&
+          isCompanyOwner(companyId) && existing().status == 'DRAFT';
+      }
+
+      // Future Payment Records (Read-Only, Deferred Gateway)
+      match /paymentRecords/{paymentId} {
+        allow get, list: if isValidId(companyId) && isCompanyOwner(companyId);
+        allow write: if false;
+      }
+
+      // Employees (Admin/HR Read All; Employee Portal Reads Own Linked Record Only)
+      match /employees/{employeeId} {
+        allow get: if isValidId(companyId) && isValidId(employeeId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().linkedUid == request.auth.uid)
+        );
+        allow list: if isValidId(companyId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().linkedUid == request.auth.uid)
+        );
+
+        allow create: if isValidId(companyId) && isValidId(employeeId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'employeesWrite')) &&
+          isValidEmployee(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(employeeId) &&
+          isValidEmployee(incoming(), companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'employeesWrite')) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Confidential Employee Compensation (Payroll/Owner Only — Employees Hard-Blocked)
+      match /employeeCompensation/{employeeId} {
+        allow get: if isValidId(companyId) && isValidId(employeeId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollRead'));
+
+        allow create: if isValidId(companyId) && isValidId(employeeId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          isValidCompensation(incoming(), companyId, employeeId);
+
+        allow update: if isValidId(companyId) && isValidId(employeeId) &&
+          isValidCompensation(incoming(), companyId, employeeId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          incoming().companyId == existing().companyId &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Attendance (Admin/HR Read All; Employee Manages Own Check-In/Out Only)
+      match /attendance/{recordId} {
+        allow get: if isValidId(companyId) && isValidId(recordId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid)
+        );
+        allow list: if isValidId(companyId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid)
+        );
+
+        allow create: if isValidId(companyId) && isValidId(recordId) &&
+          isValidAttendance(incoming(), companyId) &&
+          (
+            (isCompanyMember(companyId) && incoming().employeeUid == request.auth.uid) ||
+            isCompanyAdmin(companyId) ||
+            hasRolePerm(companyId, 'employeesWrite')
+          );
+
+        allow update: if isValidId(companyId) && isValidId(recordId) &&
+          isValidAttendance(incoming(), companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().employeeUid == existing().employeeUid &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'totalMinutes', 'notes', 'updatedAt'])) ||
+            isCompanyAdmin(companyId) ||
+            hasRolePerm(companyId, 'employeesWrite')
+          );
+
+        allow delete: if false;
+      }
+
+      // Leave Requests (Employee Creates/Cancels Own; Admin/HR Approves)
+      match /leaves/{leaveId} {
+        allow get: if isValidId(companyId) && isValidId(leaveId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid)
+        );
+        allow list: if isValidId(companyId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid)
+        );
+
+        allow create: if isValidId(companyId) && isValidId(leaveId) &&
+          isCompanyMember(companyId) &&
+          incoming().employeeUid == request.auth.uid &&
+          incoming().status == 'PENDING' &&
+          isValidLeave(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(leaveId) &&
+          isValidLeave(incoming(), companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().employeeUid == existing().employeeUid &&
+          incoming().createdAt == existing().createdAt &&
+          existing().status == 'PENDING' &&
+          (
+            (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid &&
+              incoming().status == 'CANCELLED' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            ((isCompanyAdmin(companyId) || hasRolePerm(companyId, 'employeesWrite')) &&
+              incoming().status in ['APPROVED', 'REJECTED'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerUid', 'reviewNote', 'updatedAt']))
+          );
+
+        allow delete: if false;
+      }
+
+      // Payroll Runs (Owner/Payroll Role Only — Employees Hard-Blocked)
+      match /payrollRuns/{runId} {
+        allow get: if isValidId(companyId) && isValidId(runId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollRead'));
+
+        allow create: if isValidId(companyId) && isValidId(runId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          incoming().status == 'DRAFT' &&
+          isValidPayrollRun(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(runId) &&
+          isValidPayrollRun(incoming(), companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          existing().status != 'PAID' &&
+          incoming().companyId == existing().companyId &&
+          incoming().periodKey == existing().periodKey &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Per-Employee Payslips (Employee Reads Strictly Own Non-Draft Payslip)
+      match /payslips/{payslipId} {
+        allow get: if isValidId(companyId) && isValidId(payslipId) && (
+          isCompanyOwner(companyId) ||
+          hasRolePerm(companyId, 'payrollRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid && existing().status != 'DRAFT')
+        );
+        allow list: if isValidId(companyId) && (
+          isCompanyOwner(companyId) ||
+          hasRolePerm(companyId, 'payrollRead') ||
+          (isCompanyMember(companyId) && existing().employeeUid == request.auth.uid && existing().status != 'DRAFT')
+        );
+
+        allow create: if isValidId(companyId) && isValidId(payslipId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          isValidPayslip(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(payslipId) &&
+          isValidPayslip(incoming(), companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'payrollWrite')) &&
+          existing().status != 'PAID' &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Inventory Catalog (Admin/Inventory Role Only — Employees Hard-Blocked)
+      match /products/{productId} {
+        allow get: if isValidId(companyId) && isValidId(productId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryRead'));
+
+        allow create: if isValidId(companyId) && isValidId(productId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryWrite')) &&
+          isValidProduct(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(productId) &&
+          isValidProduct(incoming(), companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryWrite')) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Immutable Inventory Movement History
+      match /inventoryMovements/{movementId} {
+        allow get: if isValidId(companyId) && isValidId(movementId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryRead'));
+
+        allow create: if isValidId(companyId) && isValidId(movementId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'inventoryWrite')) &&
+          isValidInventoryMovement(incoming(), companyId);
+
+        allow update, delete: if false;
+      }
+
+      // Customers (Admin/Invoices Role Only)
+      match /customers/{customerId} {
+        allow get: if isValidId(companyId) && isValidId(customerId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesRead'));
+
+        allow create: if isValidId(companyId) && isValidId(customerId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+          isValidCustomer(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(customerId) &&
+          isValidCustomer(incoming(), companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Invoices & Line Items (Admin/Invoices Role Only + Terminal Lock on PAID/VOID)
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(companyId) && isValidId(invoiceId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesRead'));
+
+        allow create: if isValidId(companyId) && isValidId(invoiceId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+          isValidInvoice(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(invoiceId) &&
+          isValidInvoice(incoming(), companyId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+          existing().status != 'VOID' &&
+          existing().status != 'PAID' &&
+          incoming().companyId == existing().companyId &&
+          incoming().invoiceNumber == existing().invoiceNumber &&
+          incoming().idempotencyKey == existing().idempotencyKey &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+
+        match /items/{itemId} {
+          allow get, list: if isValidId(companyId) && isValidId(invoiceId) &&
+            (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesRead'));
+          allow create: if isValidId(companyId) && isValidId(invoiceId) && isValidId(itemId) &&
+            (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'invoicesWrite')) &&
+            isValidInvoiceItem(incoming(), companyId);
+          allow update, delete: if false;
+        }
+      }
+
+      // Expenses (FinancialData Role Only — Employees Hard-Blocked)
+      match /expenses/{expenseId} {
+        allow get: if isValidId(companyId) && isValidId(expenseId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataRead'));
+
+        allow create: if isValidId(companyId) && isValidId(expenseId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataWrite')) &&
+          isValidExpense(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(expenseId) &&
+          isValidExpense(incoming(), companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataWrite')) &&
+          incoming().companyId == existing().companyId &&
+          incoming().createdAt == existing().createdAt;
+
+        allow delete: if false;
+      }
+
+      // Immutable Financial Transactions Ledger (FinancialData Role Only)
+      match /transactions/{transactionId} {
+        allow get: if isValidId(companyId) && isValidId(transactionId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataRead'));
+        allow list: if isValidId(companyId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataRead'));
+
+        allow create: if isValidId(companyId) && isValidId(transactionId) &&
+          (isCompanyOwner(companyId) || hasRolePerm(companyId, 'financialDataWrite')) &&
+          isValidTransaction(incoming(), companyId);
+
+        allow update, delete: if false;
+      }
+
+      // Tasks (Shared: Admins Manage All; Employees Read/Update Status on Assigned Tasks Only)
+      match /tasks/{taskId} {
+        allow get: if isValidId(companyId) && isValidId(taskId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().assigneeUid == request.auth.uid)
+        );
+        allow list: if isValidId(companyId) && (
+          isCompanyAdmin(companyId) ||
+          hasRolePerm(companyId, 'employeesRead') ||
+          (isCompanyMember(companyId) && existing().assigneeUid == request.auth.uid)
+        );
+
+        allow create: if isValidId(companyId) && isValidId(taskId) &&
+          (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'employeesWrite')) &&
+          isValidTask(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(taskId) &&
+          isValidTask(incoming(), companyId) &&
+          incoming().companyId == existing().companyId &&
+          incoming().creatorUid == existing().creatorUid &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            (isCompanyAdmin(companyId) || hasRolePerm(companyId, 'employeesWrite')) ||
+            (isCompanyMember(companyId) && existing().assigneeUid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'employeeNote', 'updatedAt']))
+          );
+
+        allow delete: if isValidId(companyId) && isValidId(taskId) && isCompanyOwner(companyId);
+      }
+
+      // Recipient-Scoped In-App Notifications
+      match /notifications/{notificationId} {
+        allow get: if isValidId(companyId) && isValidId(notificationId) &&
+          isCompanyMember(companyId) && existing().recipientUid == request.auth.uid;
+        allow list: if isValidId(companyId) &&
+          isCompanyMember(companyId) && existing().recipientUid == request.auth.uid;
+
+        allow create: if isValidId(companyId) && isValidId(notificationId) &&
+          isCompanyMember(companyId) && isValidNotification(incoming(), companyId);
+
+        allow update: if isValidId(companyId) && isValidId(notificationId) &&
+          isValidNotification(incoming(), companyId) &&
+          isCompanyMember(companyId) &&
+          existing().recipientUid == request.auth.uid &&
+          incoming().recipientUid == existing().recipientUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isValidId(companyId) && isValidId(notificationId) &&
+          isCompanyMember(companyId) && existing().recipientUid == request.auth.uid;
+      }
+
+      // Immutable Audit Logs (Owner/Admin Read Only — Employees Hard-Blocked)
+      match /auditLogs/{logId} {
+        allow get: if isValidId(companyId) && isValidId(logId) && isCompanyAdmin(companyId);
+        allow list: if isValidId(companyId) && isCompanyAdmin(companyId);
+
+        allow create: if isValidId(companyId) && isValidId(logId) &&
+          isCompanyMember(companyId) && isValidAuditLog(incoming(), companyId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

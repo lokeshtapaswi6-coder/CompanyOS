@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CompanyOS — Business Control Centre</title>
+    <meta
+      name="description"
+      content="CompanyOS multi-company business management web app with inventory barcode scanning, walk-in POS billing, GST invoicing, payroll, tasks, and isolated employee portal."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-root">
+      <div class="loading-screen">
+        <div class="spinner" aria-label="Loading CompanyOS"></div>
+      </div>
+    </div>
+    <div id="toast-root" class="toast-root" aria-live="polite"></div>
+    <div id="modal-root" class="modal-root"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google account profile and active workspace preference.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "photoUrl": { "type": "string" },
+        "lastActiveCompanyId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "CompanyLink": {
+      "title": "CompanyLink",
+      "description": "Per-user workspace index for instant multi-company switching and role routing.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "category": { "type": "string" },
+        "operatingMode": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMINISTRATOR", "MANAGER", "EMPLOYEE"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "companyName", "category", "operatingMode", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Tenant workspace root storing identity, currency, tax regime, and counters.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "legalName": { "type": "string" },
+        "category": { "type": "string" },
+        "operatingMode": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "address": { "type": "string" },
+        "taxId": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "currencySymbol": { "type": "string" },
+        "taxRegime": { "type": "string", "enum": ["GST", "SALES_TAX", "VAT", "NONE"] },
+        "defaultTaxRateBps": { "type": "integer" },
+        "fiscalYearStartMonth": { "type": "integer" },
+        "invoicePrefix": { "type": "string" },
+        "nextInvoiceNumber": { "type": "integer" },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO", "PREMIUM", "CUSTOM"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "operatingMode", "currencyCode", "currencySymbol", "taxRegime", "defaultTaxRateBps", "fiscalYearStartMonth", "invoicePrefix", "nextInvoiceNumber", "planTier", "status", "createdAt", "updatedAt"]
+    },
+    "Membership": {
+      "title": "Membership",
+      "description": "Authoritative user-to-company RBAC binding.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["OWNER", "ADMINISTRATOR", "MANAGER", "EMPLOYEE"] },
+        "employeeId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "userId", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "RoleConfig": {
+      "title": "RoleConfig",
+      "description": "Configurable 7-module permission flags for a role inside a company.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "roleKey": { "type": "string", "enum": ["OWNER", "ADMINISTRATOR", "MANAGER", "EMPLOYEE"] },
+        "label": { "type": "string" },
+        "financialDataRead": { "type": "boolean" },
+        "financialDataWrite": { "type": "boolean" },
+        "employeesRead": { "type": "boolean" },
+        "employeesWrite": { "type": "boolean" },
+        "payrollRead": { "type": "boolean" },
+        "payrollWrite": { "type": "boolean" },
+        "inventoryRead": { "type": "boolean" },
+        "inventoryWrite": { "type": "boolean" },
+        "invoicesRead": { "type": "boolean" },
+        "invoicesWrite": { "type": "boolean" },
+        "reportsRead": { "type": "boolean" },
+        "settingsWrite": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "roleKey", "label", "financialDataRead", "financialDataWrite", "employeesRead", "employeesWrite", "payrollRead", "payrollWrite", "inventoryRead", "inventoryWrite", "invoicesRead", "invoicesWrite", "reportsRead", "settingsWrite", "updatedAt"]
+    },
+    "Subscription": {
+      "title": "Subscription",
+      "description": "Company subscription tier, backend-enforced capacity limits, and deferred gateway state.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "planTier": { "type": "string", "enum": ["FREE", "PRO", "PREMIUM", "CUSTOM"] },
+        "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
+        "maxEmployees": { "type": "integer" },
+        "maxProducts": { "type": "integer" },
+        "maxBranches": { "type": "integer" },
+        "maxMonthlyInvoices": { "type": "integer" },
+        "maxWorkspaces": { "type": "integer" },
+        "estimatedPriceMinor": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "paymentGatewayStatus": { "type": "string", "enum": ["NOT_CONFIGURED_DEFERRED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "planTier", "billingCycle", "maxEmployees", "maxProducts", "maxBranches", "maxMonthlyInvoices", "maxWorkspaces", "estimatedPriceMinor", "currencyCode", "paymentGatewayStatus", "createdAt", "updatedAt"]
+    },
+    "CustomPlanQuote": {
+      "title": "CustomPlanQuote",
+      "description": "Dynamic usage-based enterprise custom plan configuration and quote request.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "requestedByUid": { "type": "string" },
+        "employeeCount": { "type": "integer" },
+        "skuCapacity": { "type": "integer" },
+        "branchCount": { "type": "integer" },
+        "monthlyInvoiceVolume": { "type": "integer" },
+        "workspaceCount": { "type": "integer" },
+        "extendedAuditRetention": { "type": "boolean" },
+        "multiLevelApprovals": { "type": "boolean" },
+        "customRoleTemplates": { "type": "boolean" },
+        "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
+        "currencyCode": { "type": "string" },
+        "estimatedMonthlyMinor": { "type": "integer" },
+        "estimatedAnnualMinor": { "type": "integer" },
+        "discountPercent": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "QUOTE_REQUESTED"] },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "requestedByUid", "employeeCount", "skuCapacity", "branchCount", "monthlyInvoiceVolume", "workspaceCount", "extendedAuditRetention", "multiLevelApprovals", "customRoleTemplates", "billingCycle", "currencyCode", "estimatedMonthlyMinor", "estimatedAnnualMinor", "discountPercent", "status", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Company employee profile with soft-deactivation and optional linked account UID.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "designation": { "type": "string" },
+        "department": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "employmentStatus": { "type": "string", "enum": ["ACTIVE", "ON_LEAVE", "INACTIVE"] },
+        "linkedUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "employeeCode", "fullName", "email", "designation", "department", "joiningDate", "employmentStatus", "createdAt", "updatedAt"]
+    },
+    "EmployeeCompensation": {
+      "title": "EmployeeCompensation",
+      "description": "Confidential salary structure isolated from general staff and employee portal.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "baseSalaryMinor": { "type": "integer" },
+        "allowancesMinor": { "type": "integer" },
+        "deductionsMinor": { "type": "integer" },
+        "payFrequency": { "type": "string", "enum": ["MONTHLY", "BIWEEKLY", "WEEKLY"] },
+        "currencyCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "employeeId", "baseSalaryMinor", "allowancesMinor", "deductionsMinor", "payFrequency", "currencyCode", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Date-keyed employee attendance entry.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["PRESENT", "HALF_DAY", "ABSENT", "REMOTE"] },
+        "checkInTime": { "type": "string" },
+        "checkOutTime": { "type": "string" },
+        "totalMinutes": { "type": "integer" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "employeeId", "employeeUid", "employeeName", "dateKey", "status", "checkInTime", "totalMinutes", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "description": "Employee leave request and approval status.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "leaveType": { "type": "string", "enum": ["CASUAL", "SICK", "EARNED", "UNPAID"] },
+        "startDate": { "type": "string" },
+        "endDate": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] },
+        "reviewerUid": { "type": "string" },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "employeeId", "employeeUid", "employeeName", "leaveType", "startDate", "endDate", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "PayrollRun": {
+      "title": "PayrollRun",
+      "description": "Period-keyed company payroll batch preventing duplicate processing.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "employeeCount": { "type": "integer" },
+        "totalGrossMinor": { "type": "integer" },
+        "totalDeductionsMinor": { "type": "integer" },
+        "totalNetMinor": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "PAID"] },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "periodKey", "employeeCount", "totalGrossMinor", "totalDeductionsMinor", "totalNetMinor", "currencyCode", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Payslip": {
+      "title": "Payslip",
+      "description": "Per-employee finalized payslip readable only by the owning employee and payroll managers.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "payrollRunId": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeUid": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "baseSalaryMinor": { "type": "integer" },
+        "allowancesMinor": { "type": "integer" },
+        "deductionsMinor": { "type": "integer" },
+        "netPayMinor": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "APPROVED", "PAID"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "payrollRunId", "periodKey", "employeeId", "employeeUid", "employeeName", "baseSalaryMinor", "allowancesMinor", "deductionsMinor", "netPayMinor", "currencyCode", "status", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Company inventory catalog product with SKU, pricing, and stock level.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "sku": { "type": "string" },
+        "category": { "type": "string" },
+        "purchasePriceMinor": { "type": "integer" },
+        "sellingPriceMinor": { "type": "integer" },
+        "stockQuantity": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" },
+        "taxRateBps": { "type": "integer" },
+        "unit": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "name", "sku", "category", "purchasePriceMinor", "sellingPriceMinor", "stockQuantity", "lowStockThreshold", "taxRateBps", "unit", "status", "createdAt", "updatedAt"]
+    },
+    "InventoryMovement": {
+      "title": "InventoryMovement",
+      "description": "Immutable stock change ledger entry.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "sku": { "type": "string" },
+        "movementType": { "type": "string", "enum": ["RESTOCK", "SALE", "ADJUSTMENT_IN", "ADJUSTMENT_OUT", "RETURN"] },
+        "quantityDelta": { "type": "integer" },
+        "previousQuantity": { "type": "integer" },
+        "newQuantity": { "type": "integer" },
+        "reason": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "productId", "productName", "sku", "movementType", "quantityDelta", "previousQuantity", "newQuantity", "reason", "actorUid", "createdAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Company customer record and billing profile.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "name": { "type": "string" },
+        "businessName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "billingAddress": { "type": "string" },
+        "taxId": { "type": "string" },
+        "totalBilledMinor": { "type": "integer" },
+        "outstandingMinor": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "name", "email", "totalBilledMinor", "outstandingMinor", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Tax/GST-ready customer invoice with minor-unit totals and terminal-state lock.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "invoiceNumber": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerTaxId": { "type": "string" },
+        "customerAddress": { "type": "string" },
+        "currencyCode": { "type": "string" },
+        "taxRegime": { "type": "string", "enum": ["GST", "SALES_TAX", "VAT", "NONE"] },
+        "interStateGst": { "type": "boolean" },
+        "subtotalMinor": { "type": "integer" },
+        "discountMinor": { "type": "integer" },
+        "cgstMinor": { "type": "integer" },
+        "sgstMinor": { "type": "integer" },
+        "igstMinor": { "type": "integer" },
+        "taxMinor": { "type": "integer" },
+        "grandTotalMinor": { "type": "integer" },
+        "amountPaidMinor": { "type": "integer" },
+        "status": { "type": "string", "enum": ["DRAFT", "ISSUED", "PARTIALLY_PAID", "PAID", "OVERDUE", "VOID"] },
+        "issueDate": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "invoiceNumber", "idempotencyKey", "customerId", "customerName", "currencyCode", "taxRegime", "interStateGst", "subtotalMinor", "discountMinor", "cgstMinor", "sgstMinor", "igstMinor", "taxMinor", "grandTotalMinor", "amountPaidMinor", "status", "issueDate", "dueDate", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "InvoiceItem": {
+      "title": "InvoiceItem",
+      "description": "Line item on an invoice.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "productId": { "type": "string" },
+        "description": { "type": "string" },
+        "sku": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "unitPriceMinor": { "type": "integer" },
+        "discountMinor": { "type": "integer" },
+        "taxRateBps": { "type": "integer" },
+        "lineTotalMinor": { "type": "integer" }
+      },
+      "required": ["companyId", "description", "quantity", "unitPriceMinor", "discountMinor", "taxRateBps", "lineTotalMinor"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Company expense record.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "category": { "type": "string" },
+        "vendor": { "type": "string" },
+        "amountMinor": { "type": "integer" },
+        "taxMinor": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "expenseDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["RECORDED", "PAID", "VOID"] },
+        "notes": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "category", "vendor", "amountMinor", "taxMinor", "currencyCode", "paymentMethod", "expenseDate", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Immutable financial ledger record.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "transactionType": { "type": "string", "enum": ["INCOME", "EXPENSE", "PAYMENT_RECEIVED", "PAYROLL_PAYOUT"] },
+        "referenceType": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "summary": { "type": "string" },
+        "amountMinor": { "type": "integer" },
+        "currencyCode": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "transactionType", "referenceType", "referenceId", "summary", "amountMinor", "currencyCode", "actorUid", "createdAt"]
+    },
+    "BusinessTask": {
+      "title": "BusinessTask",
+      "description": "Assigned task visible to admins/managers and the assigned employee.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "assigneeEmployeeId": { "type": "string" },
+        "assigneeUid": { "type": "string" },
+        "assigneeName": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "URGENT"] },
+        "dueDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "BLOCKED", "DONE"] },
+        "employeeNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "title", "assigneeUid", "assigneeName", "creatorUid", "priority", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Recipient-scoped in-app alert.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string" },
+        "status": { "type": "string", "enum": ["UNREAD", "READ"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "recipientUid", "senderUid", "title", "message", "category", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable append-only audit trail.",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorRole": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "actorUid", "actorRole", "action", "targetType", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles" },
+    "/users/{userId}/companyLinks/{companyId}": { "schema": { "$ref": "#/entities/CompanyLink" }, "description": "Fast multi-company switcher index" },
+    "/companies/{companyId}": { "schema": { "$ref": "#/entities/Company" }, "description": "Tenant companies" },
+    "/companies/{companyId}/memberships/{memberUid}": { "schema": { "$ref": "#/entities/Membership" }, "description": "Authoritative RBAC memberships" },
+    "/companies/{companyId}/roles/{roleId}": { "schema": { "$ref": "#/entities/RoleConfig" }, "description": "Configurable RBAC role matrix" },
+    "/companies/{companyId}/subscriptions/{subId}": { "schema": { "$ref": "#/entities/Subscription" }, "description": "Subscription tier and capacity limits" },
+    "/companies/{companyId}/customPlanQuotes/{quoteId}": { "schema": { "$ref": "#/entities/CustomPlanQuote" }, "description": "Usage-based custom enterprise plan quotes" },
+    "/companies/{companyId}/employees/{employeeId}": { "schema": { "$ref": "#/entities/Employee" }, "description": "Staff records" },
+    "/companies/{companyId}/employeeCompensation/{employeeId}": { "schema": { "$ref": "#/entities/EmployeeCompensation" }, "description": "Confidential salaries" },
+    "/companies/{companyId}/attendance/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Attendance entries" },
+    "/companies/{companyId}/leaves/{leaveId}": { "schema": { "$ref": "#/entities/LeaveRequest" }, "description": "Leave requests" },
+    "/companies/{companyId}/payrollRuns/{runId}": { "schema": { "$ref": "#/entities/PayrollRun" }, "description": "Payroll batches" },
+    "/companies/{companyId}/payslips/{payslipId}": { "schema": { "$ref": "#/entities/Payslip" }, "description": "Per-employee payslips" },
+    "/companies/{companyId}/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Inventory catalog" },
+    "/companies/{companyId}/inventoryMovements/{movementId}": { "schema": { "$ref": "#/entities/InventoryMovement" }, "description": "Immutable stock movement history" },
+    "/companies/{companyId}/customers/{customerId}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Customer directory" },
+    "/companies/{companyId}/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Tax/GST invoices" },
+    "/companies/{companyId}/invoices/{invoiceId}/items/{itemId}": { "schema": { "$ref": "#/entities/InvoiceItem" }, "description": "Invoice line items" },
+    "/companies/{companyId}/expenses/{expenseId}": { "schema": { "$ref": "#/entities/Expense" }, "description": "Company expenses" },
+    "/companies/{companyId}/transactions/{transactionId}": { "schema": { "$ref": "#/entities/Transaction" }, "description": "Immutable financial ledger" },
+    "/companies/{companyId}/tasks/{taskId}": { "schema": { "$ref": "#/entities/BusinessTask" }, "description": "Tasks and employee assignments" },
+    "/companies/{companyId}/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "In-app notifications" },
+    "/companies/{companyId}/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail" }
+  }
+}
