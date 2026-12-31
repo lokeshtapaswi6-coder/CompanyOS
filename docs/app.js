@@ -18,6 +18,7 @@ import {
 import {
   DEFAULT_PROJECT_ID,
   DEFAULT_DATABASE_ID,
+  hasBundledFirebaseConfig,
   loadSavedFirebaseConfig,
   saveFirebaseConfig,
   clearFirebaseConfig,
@@ -844,11 +845,13 @@ function renderAuthScreen() {
             }
           },
         }),
-        el("button", {
-          class: "btn btn-ghost btn-sm",
-          text: "Change Firebase Web Config",
-          onClick: () => { state.showConfigEditor = true; render(); },
-        }),
+        !hasBundledFirebaseConfig()
+          ? el("button", {
+              class: "btn btn-ghost btn-sm",
+              text: "Change Firebase Web Config",
+              onClick: () => { state.showConfigEditor = true; render(); },
+            })
+          : null,
       ]),
     ]),
   ]);
@@ -1664,11 +1667,13 @@ function renderSettings() {
             } catch (e) { toast(e.message); }
           },
         }),
-        el("button", {
-          class: "btn btn-outline",
-          text: "Disconnect Firebase Config",
-          onClick: () => { clearFirebaseConfig(); state.config = null; signOutUser().catch(() => {}); render(); },
-        }),
+        !hasBundledFirebaseConfig()
+          ? el("button", {
+              class: "btn btn-outline",
+              text: "Disconnect Firebase Config",
+              onClick: () => { clearFirebaseConfig(); state.config = null; signOutUser().catch(() => {}); render(); },
+            })
+          : null,
       ]),
     ]),
   ];

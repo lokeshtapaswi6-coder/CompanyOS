@@ -1,18 +1,63 @@
-// CompanyOS Web — git-safe Firebase Web App configuration loader.
-// No API keys or secrets are hardcoded in this repository.
-// Users connect their Firebase Web App config once via the Setup screen (stored in browser localStorage).
+// CompanyOS Web — Firebase Web App configuration loader.
+//
+// TO SKIP THE SETUP SCREEN FOR EVERYONE:
+// Replace the placeholder values inside PUBLIC_FIREBASE_WEB_CONFIG below
+// with your Web App config from Firebase Console -> Project Settings -> Your apps (</>).
+// (Only paste the public Web firebaseConfig — NEVER private service-account keys.)
+// Keep your GitHub Pages domain listed in Authentication -> Settings -> Authorized domains.
 
 export const DEFAULT_PROJECT_ID = "gen-lang-client-0531487239";
 export const DEFAULT_DATABASE_ID = "ai-studio-android-companyo-58c3727e-a956-4608-8787-d9be958d4460";
 
+export const PUBLIC_FIREBASE_WEB_CONFIG = {
+  apiKey: "PASTE_API_KEY_HERE",
+  authDomain: "gen-lang-client-0531487239.firebaseapp.com",
+  projectId: DEFAULT_PROJECT_ID,
+  storageBucket: "PASTE_STORAGE_BUCKET_HERE",
+  messagingSenderId: "PASTE_MESSAGING_SENDER_ID_HERE",
+  appId: "PASTE_WEB_APP_ID_HERE",
+  databaseId: DEFAULT_DATABASE_ID,
+};
+
 const STORAGE_KEY = "companyos_web_firebase_config_v1";
 
+function isValidConfigValue(val) {
+  const s = String(val || "").trim();
+  return s.length > 0 && !s.startsWith("PASTE_") && s !== "...";
+}
+
+export function getBundledFirebaseConfig() {
+  const c = PUBLIC_FIREBASE_WEB_CONFIG;
+  if (
+    isValidConfigValue(c.apiKey) &&
+    isValidConfigValue(c.authDomain) &&
+    isValidConfigValue(c.projectId)
+  ) {
+    return {
+      apiKey: String(c.apiKey).trim(),
+      authDomain: String(c.authDomain).trim(),
+      projectId: String(c.projectId).trim(),
+      appId: isValidConfigValue(c.appId) ? String(c.appId).trim() : "",
+      storageBucket: isValidConfigValue(c.storageBucket) ? String(c.storageBucket).trim() : "",
+      messagingSenderId: isValidConfigValue(c.messagingSenderId) ? String(c.messagingSenderId).trim() : "",
+      databaseId: isValidConfigValue(c.databaseId) ? String(c.databaseId).trim() : DEFAULT_DATABASE_ID,
+    };
+  }
+  return null;
+}
+
+export function hasBundledFirebaseConfig() {
+  return getBundledFirebaseConfig() !== null;
+}
+
 export function loadSavedFirebaseConfig() {
+  const bundled = getBundledFirebaseConfig();
+  if (bundled) return bundled;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.apiKey || !parsed.projectId || !parsed.authDomain) return null;
+    if (!parsed || !isValidConfigValue(parsed.apiKey) || !isValidConfigValue(parsed.projectId) || !isValidConfigValue(parsed.authDomain)) return null;
     return {
       ...parsed,
       databaseId: parsed.databaseId || DEFAULT_DATABASE_ID,
