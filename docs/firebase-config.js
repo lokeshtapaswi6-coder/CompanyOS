@@ -10,12 +10,12 @@ export const DEFAULT_PROJECT_ID = "gen-lang-client-0531487239";
 export const DEFAULT_DATABASE_ID = "ai-studio-android-companyo-58c3727e-a956-4608-8787-d9be958d4460";
 
 export const PUBLIC_FIREBASE_WEB_CONFIG = {
-  apiKey: "PASTE_API_KEY_HERE",
+  apiKey: "AIzaSyAkZTZSlUL-L7QF6DB3GeG_UC85L0OqgFI",
   authDomain: "gen-lang-client-0531487239.firebaseapp.com",
   projectId: DEFAULT_PROJECT_ID,
-  storageBucket: "PASTE_STORAGE_BUCKET_HERE",
-  messagingSenderId: "PASTE_MESSAGING_SENDER_ID_HERE",
-  appId: "PASTE_WEB_APP_ID_HERE",
+  storageBucket: "gen-lang-client-0531487239.firebasestorage.app",
+  messagingSenderId: "375524649992",
+  appId: "1:375524649992:web:2f12a0dba6e6256258f5bd",
   databaseId: DEFAULT_DATABASE_ID,
 };
 
