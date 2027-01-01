@@ -296,40 +296,41 @@ function attachTenantListeners() {
   activeTenantKey = key;
   const cid = link.companyId;
   const role = link.role;
-  const onErr = (err) => {
-    state.error = err?.message || "Unable to sync company data.";
+  const onErr = (label) => (err) => {
+    console.error(`[CompanyOS] Listener error (${label}):`, err);
+    state.error = `${label}: ${err?.message || "Unable to sync company data."}`;
     render();
   };
 
-  tenantUnsubs.push(observeDoc(["companies", cid], (d) => { state.company = d; render(); }, onErr));
+  tenantUnsubs.push(observeDoc(["companies", cid], (d) => { state.company = d; render(); }, onErr("company")));
 
   if (role === "EMPLOYEE") {
     // Strictly isolated Employee Portal listeners
-    tenantUnsubs.push(observeCol(["companies", cid, "tasks"], [qConstraints.where("assigneeUid", "==", uid)], (d) => { state.tasks = d; render(); }, onErr));
-    tenantUnsubs.push(observeCol(["companies", cid, "attendance"], [qConstraints.where("employeeUid", "==", uid)], (d) => { state.attendance = d; render(); }, onErr));
-    tenantUnsubs.push(observeCol(["companies", cid, "leaveRequests"], [qConstraints.where("employeeUid", "==", uid)], (d) => { state.leaves = d; render(); }, onErr));
-    tenantUnsubs.push(observeCol(["companies", cid, "payslips"], [qConstraints.where("employeeUid", "==", uid)], (d) => { state.payslips = d; render(); }, onErr));
+    tenantUnsubs.push(observeCol(["companies", cid, "tasks"], [qConstraints.where("assigneeUid", "==", uid)], (d) => { state.tasks = d; render(); }, onErr("tasks")));
+    tenantUnsubs.push(observeCol(["companies", cid, "attendance"], [qConstraints.where("employeeUid", "==", uid)], (d) => { state.attendance = d; render(); }, onErr("attendance")));
+    tenantUnsubs.push(observeCol(["companies", cid, "leaves"], [qConstraints.where("employeeUid", "==", uid)], (d) => { state.leaves = d; render(); }, onErr("leaves")));
+    tenantUnsubs.push(observeCol(["companies", cid, "payslips"], [qConstraints.where("employeeUid", "==", uid), qConstraints.where("status", "in", ["APPROVED", "PAID"])], (d) => { state.payslips = d; render(); }, onErr("payslips")));
     return;
   }
 
-  tenantUnsubs.push(observeCol(["companies", cid, "roles"], [], (d) => { state.roles = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "products"], [], (d) => { state.products = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "inventoryMovements"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(60)], (d) => { state.movements = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "customers"], [], (d) => { state.customers = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "invoices"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.invoices = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "employees"], [], (d) => { state.employees = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "attendance"], [qConstraints.limit(80)], (d) => { state.attendance = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "leaveRequests"], [qConstraints.limit(80)], (d) => { state.leaves = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "tasks"], [qConstraints.limit(80)], (d) => { state.tasks = d; render(); }, onErr));
-  tenantUnsubs.push(observeCol(["companies", cid, "notifications"], [qConstraints.where("recipientUid", "==", uid)], (d) => { state.notifications = d; render(); }, onErr));
+  tenantUnsubs.push(observeCol(["companies", cid, "roles"], [], (d) => { state.roles = d; render(); }, onErr("roles")));
+  tenantUnsubs.push(observeCol(["companies", cid, "products"], [], (d) => { state.products = d; render(); }, onErr("products")));
+  tenantUnsubs.push(observeCol(["companies", cid, "inventoryMovements"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(60)], (d) => { state.movements = d; render(); }, onErr("inventoryMovements")));
+  tenantUnsubs.push(observeCol(["companies", cid, "customers"], [], (d) => { state.customers = d; render(); }, onErr("customers")));
+  tenantUnsubs.push(observeCol(["companies", cid, "invoices"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.invoices = d; render(); }, onErr("invoices")));
+  tenantUnsubs.push(observeCol(["companies", cid, "employees"], [], (d) => { state.employees = d; render(); }, onErr("employees")));
+  tenantUnsubs.push(observeCol(["companies", cid, "attendance"], [qConstraints.limit(80)], (d) => { state.attendance = d; render(); }, onErr("attendance")));
+  tenantUnsubs.push(observeCol(["companies", cid, "leaves"], [qConstraints.limit(80)], (d) => { state.leaves = d; render(); }, onErr("leaves")));
+  tenantUnsubs.push(observeCol(["companies", cid, "tasks"], [qConstraints.limit(80)], (d) => { state.tasks = d; render(); }, onErr("tasks")));
+  tenantUnsubs.push(observeCol(["companies", cid, "notifications"], [qConstraints.where("recipientUid", "==", uid)], (d) => { state.notifications = d; render(); }, onErr("notifications")));
 
   if (role === "OWNER" || role === "ADMINISTRATOR") {
-    tenantUnsubs.push(observeCol(["companies", cid, "expenses"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.expenses = d; render(); }, onErr));
-    tenantUnsubs.push(observeCol(["companies", cid, "transactions"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.transactions = d; render(); }, onErr));
-    tenantUnsubs.push(observeCol(["companies", cid, "auditLogs"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.auditLogs = d; render(); }, onErr));
-    tenantUnsubs.push(observeDoc(["companies", cid, "subscriptions", "current"], (d) => { state.subscription = d; render(); }, onErr));
+    tenantUnsubs.push(observeCol(["companies", cid, "expenses"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.expenses = d; render(); }, onErr("expenses")));
+    tenantUnsubs.push(observeCol(["companies", cid, "transactions"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.transactions = d; render(); }, onErr("transactions")));
+    tenantUnsubs.push(observeCol(["companies", cid, "auditLogs"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(80)], (d) => { state.auditLogs = d; render(); }, onErr("auditLogs")));
+    tenantUnsubs.push(observeDoc(["companies", cid, "subscriptions", "current"], (d) => { state.subscription = d; render(); }, onErr("subscription")));
     if (role === "OWNER") {
-      tenantUnsubs.push(observeCol(["companies", cid, "customPlanQuotes"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(30)], (d) => { state.customQuotes = d; render(); }, onErr));
+      tenantUnsubs.push(observeCol(["companies", cid, "customPlanQuotes"], [qConstraints.orderBy("createdAt", "desc"), qConstraints.limit(30)], (d) => { state.customQuotes = d; render(); }, onErr("customPlanQuotes")));
     }
   }
 }
@@ -697,6 +698,7 @@ function openCompanySwitcher() {
           state.activeCompanyId = l.companyId;
           state.showOnboarding = false;
           state.route = "dashboard";
+          state.error = "";
           closeModal();
           attachTenantListeners();
           saveLastActiveCompany(l.companyId).catch(() => {});

@@ -631,7 +631,7 @@ export async function updateTaskStatus(companyId, taskId, status, employeeNote =
 
 export async function reviewLeave(companyId, leaveId, status, note = "") {
   const u = reqUser();
-  await updateDoc(doc(dbInstance, "companies", companyId, "leaveRequests", leaveId), {
+  await updateDoc(doc(dbInstance, "companies", companyId, "leaves", leaveId), {
     status,
     reviewerUid: u.uid,
     reviewNote: String(note).slice(0, 400),
@@ -670,7 +670,7 @@ export async function checkOutAttendance(companyId, attId) {
 
 export async function applyLeave(companyId, emp, data) {
   const u = reqUser();
-  await setDoc(doc(collection(dbInstance, "companies", companyId, "leaveRequests")), {
+  await setDoc(doc(collection(dbInstance, "companies", companyId, "leaves")), {
     companyId,
     employeeId: emp?.id || u.uid,
     employeeUid: u.uid,
@@ -741,8 +741,7 @@ export async function selectFixedPlan(company, tier, cycle, actorRole) {
   const spec = FIXED_PLANS.find((p) => p.tier === tier) || FIXED_PLANS[0];
   const price = cycle === "ANNUAL" ? spec.annualMonthlyPriceMinor : spec.monthlyPriceMinor;
   const batch = writeBatch(dbInstance);
-  batch.set(doc(dbInstance, "companies", company.id, "subscriptions", "current"), {
-    companyId: company.id,
+  batch.update(doc(dbInstance, "companies", company.id, "subscriptions", "current"), {
     planTier: spec.tier,
     billingCycle: cycle,
     maxEmployees: spec.maxEmployees,
@@ -753,7 +752,6 @@ export async function selectFixedPlan(company, tier, cycle, actorRole) {
     estimatedPriceMinor: price,
     currencyCode: "USD",
     paymentGatewayStatus: "NOT_CONFIGURED_DEFERRED",
-    createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   batch.update(doc(dbInstance, "companies", company.id), {
