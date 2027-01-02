@@ -177,6 +177,68 @@ function brandLogo(small = false) {
   return box;
 }
 
+const ICON_PATHS = {
+  dashboard: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z"],
+  inventory: ["M21 8l-9-5-9 5v8l9 5 9-5V8z", "M3 8l9 5 9-5", "M12 13v9"],
+  sales: ["M6 2h12v20l-3-2-3 2-3-2-3 2V2z", "M9 8h6", "M9 12h6", "M9 16h4"],
+  finance: ["M21 7H3v12h18V7z", "M3 7l2-3h14l2 3", "M16 13h2"],
+  employees: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "M22 21v-2a4 4 0 0 0-3-3.87", "M16 3.13a4 4 0 0 1 0 7.75"],
+  tasks: ["M9 11l3 3L22 4", "M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"],
+  reports: ["M18 20V10", "M12 20V4", "M6 20v-6"],
+  roles: ["M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6l8-4z", "M9 12l2 2 4-4"],
+  plans: ["M2 20h20", "M4 16l2-9 6 5 6-5 2 9H4z"],
+  audit: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M8 13h8", "M8 17h6"],
+  settings: ["M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"],
+  bell: ["M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9", "M13.73 21a2 2 0 0 1-3.46 0"],
+  menu: ["M3 6h18", "M3 12h18", "M3 18h18"],
+  close: ["M18 6L6 18", "M6 6l12 12"],
+  logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  scan: ["M3 7V5a2 2 0 0 1 2-2h2", "M17 3h2a2 2 0 0 1 2 2v2", "M21 17v2a2 2 0 0 1-2 2h-2", "M7 21H5a2 2 0 0 1-2-2v-2", "M7 12h10"],
+  plus: ["M12 5v14", "M5 12h14"],
+  download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  trend: ["M23 6l-9.5 9.5-5-5L1 18", "M17 6h6v6"],
+  alert: ["M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z", "M12 9v4", "M12 17h.01"],
+  moon: ["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
+};
+
+function icon(name, large = false) {
+  const wrap = el("span", { class: large ? "ico ico-lg" : "ico", "aria-hidden": "true" });
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", large ? "20" : "18");
+  svg.setAttribute("height", large ? "20" : "18");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of ICON_PATHS[name] || ICON_PATHS.dashboard) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    svg.appendChild(path);
+  }
+  wrap.appendChild(svg);
+  return wrap;
+}
+
+async function withBusy(btn, busyLabel, fn) {
+  if (!btn || btn.disabled) return;
+  const origNodes = Array.from(btn.childNodes);
+  btn.disabled = true;
+  btn.replaceChildren(
+    el("span", { class: "spinner spinner-sm", "aria-hidden": "true" }),
+    document.createTextNode(busyLabel || "Saving…")
+  );
+  try {
+    await fn();
+  } finally {
+    if (btn.isConnected) {
+      btn.disabled = false;
+      btn.replaceChildren(...origNodes);
+    }
+  }
+}
+
 function toast(message) {
   const root = document.getElementById("toast-root");
   if (!root) return;
@@ -205,10 +267,10 @@ function openModal(title, bodyNodes, footerNodes = []) {
     class: "modal-backdrop",
     onClick: (e) => { if (e.target === backdrop) closeModal(); },
   }, [
-    el("div", { class: "modal-panel" }, [
+    el("div", { class: "modal-panel", role: "dialog", "aria-modal": "true", "aria-label": title }, [
       el("div", { class: "row-between" }, [
         el("h3", { text: title }),
-        el("button", { class: "icon-btn", "aria-label": "Close", onClick: closeModal, text: "✕" }),
+        el("button", { class: "icon-btn", "aria-label": "Close", onClick: closeModal }, [icon("close")]),
       ]),
       el("div", { class: "stack" }, bodyNodes),
       footerNodes.length ? el("div", { class: "row", style: "justify-content:flex-end;margin-top:6px" }, footerNodes) : null,
@@ -216,6 +278,80 @@ function openModal(title, bodyNodes, footerNodes = []) {
   ]);
   root.appendChild(backdrop);
 }
+
+function confirmModal(title, message, confirmLabel, onConfirm, danger = true) {
+  openModal(
+    title,
+    [el("p", { class: "text-sm", style: "margin:0;color:var(--text)", text: message })],
+    [
+      el("button", { class: "btn btn-outline", onClick: closeModal, text: "Cancel" }),
+      el("button", {
+        class: danger ? "btn btn-danger" : "btn btn-primary",
+        text: confirmLabel,
+        onClick: (e) => withBusy(e.currentTarget, "Working…", async () => {
+          await onConfirm();
+          closeModal();
+        }),
+      }),
+    ]
+  );
+}
+
+function renderErrorBanner(msg, onRetry = null, onDismiss = null) {
+  return el("div", { class: "alert-banner", role: "alert" }, [
+    el("div", { class: "row", style: "flex:1;min-width:180px" }, [
+      icon("alert"),
+      el("span", { text: msg }),
+    ]),
+    (onRetry || onDismiss)
+      ? el("div", { class: "row" }, [
+          onRetry ? el("button", { class: "btn btn-outline btn-sm", onClick: onRetry, text: "Retry" }) : null,
+          onDismiss ? el("button", { class: "btn btn-ghost btn-sm", onClick: onDismiss, text: "Dismiss" }) : null,
+        ])
+      : null,
+  ]);
+}
+
+function barRow(label, valueText, pct, color) {
+  const safePct = Math.min(100, Math.max(0, Number(pct) || 0));
+  return el("div", { class: "bar-row" }, [
+    el("div", { class: "bar-meta" }, [
+      el("span", { text: label }),
+      el("strong", { class: "mono", text: valueText }),
+    ]),
+    el("div", { class: "bar-track" }, [
+      el("div", { class: "bar-fill", style: `width:${safePct}%;background:${color}` }),
+    ]),
+  ]);
+}
+
+function renderLoadingSkeleton() {
+  return el("div", { class: "skeleton-shell", "aria-label": "Loading CompanyOS", "aria-busy": "true" }, [
+    el("div", { class: "skeleton skeleton-banner" }),
+    el("div", { class: "kpi-grid" }, [
+      el("div", { class: "skeleton skeleton-card" }),
+      el("div", { class: "skeleton skeleton-card" }),
+      el("div", { class: "skeleton skeleton-card" }),
+      el("div", { class: "skeleton skeleton-card" }),
+    ]),
+    el("div", { class: "skeleton skeleton-panel" }),
+  ]);
+}
+
+// Escape key closes open modal/scanner or mobile sidebar
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const modalRoot = document.getElementById("modal-root");
+  if (modalRoot && modalRoot.lastElementChild) {
+    stopScannerCamera();
+    modalRoot.lastElementChild.remove();
+    return;
+  }
+  if (state.sidebarOpen) {
+    state.sidebarOpen = false;
+    render();
+  }
+});
 
 function badge(text, tone = "slate") {
   return el("span", { class: `badge badge-${tone}`, text });
@@ -430,10 +566,10 @@ function openBarcodeScanner(onCode, stackOnTop = false) {
       style: "z-index:1100",
       onClick: (e) => { if (e.target === backdrop) closeScanner(); },
     }, [
-      el("div", { class: "modal-panel" }, [
+      el("div", { class: "modal-panel", role: "dialog", "aria-modal": "true", "aria-label": "Scan Product Barcode" }, [
         el("div", { class: "row-between" }, [
           el("h3", { text: "Scan Product Barcode" }),
-          el("button", { class: "icon-btn", "aria-label": "Close", onClick: closeScanner, text: "✕" }),
+          el("button", { class: "icon-btn", "aria-label": "Close", onClick: closeScanner }, [icon("close")]),
         ]),
         el("div", { class: "stack" }, bodyNodes),
         el("div", { class: "row", style: "justify-content:flex-end;margin-top:6px" }, footerNodes),
@@ -531,7 +667,7 @@ function openProductModal(existing = null, prefillSku = "") {
       el("button", {
         class: "btn btn-primary",
         text: "Save",
-        onClick: async () => {
+        onClick: (e) => withBusy(e.currentTarget, "Saving…", async () => {
           try {
             await saveProduct(state.company.id, existing?.id || null, {
               name: nameIn.value,
@@ -546,8 +682,8 @@ function openProductModal(existing = null, prefillSku = "") {
             }, activeRole());
             closeModal();
             toast(existing ? "Product updated." : "Product saved.");
-          } catch (e) { toast(e.message || "Could not save product."); }
-        },
+          } catch (err) { toast(err.message || "Could not save product."); }
+        }),
       }),
     ]
   );
@@ -670,7 +806,7 @@ function openQuickSaleModal() {
       el("button", {
         class: "btn btn-success",
         text: "Save Bill",
-        onClick: async () => {
+        onClick: (e) => withBusy(e.currentTarget, "Saving bill…", async () => {
           try {
             const num = await createQuickSaleAtomic(state.company, lines, {
               walkInLabel: labelIn.value,
@@ -681,8 +817,8 @@ function openQuickSaleModal() {
             }, activeRole());
             closeModal();
             toast(`Bill ${num} saved.`);
-          } catch (e) { toast(e.message || "Could not save quick bill."); }
-        },
+          } catch (err) { toast(err.message || "Could not save quick bill."); }
+        }),
       }),
     ]
   );
@@ -837,15 +973,15 @@ function renderAuthScreen() {
         el("button", {
           class: "btn btn-primary",
           text: "Continue with Google",
-          onClick: async () => {
+          onClick: (e) => withBusy(e.currentTarget, "Signing in…", async () => {
             state.authError = "";
             try {
               await signInWithGoogle();
-            } catch (e) {
-              state.authError = e?.message || "Google Sign-In failed. Ensure this domain is authorized in Firebase Auth.";
+            } catch (err) {
+              state.authError = err?.message || "Google Sign-In failed. Ensure this domain is authorized in Firebase Auth.";
               render();
             }
-          },
+          }),
         }),
         !hasBundledFirebaseConfig()
           ? el("button", {
@@ -959,7 +1095,7 @@ function renderOnboarding() {
         el("button", {
           class: "btn btn-primary",
           text: state.wizardStep < stepsCount - 1 ? "Continue" : "Create Workspace",
-          onClick: async () => {
+          onClick: (e) => {
             if (state.wizardStep === 0 && !w.name.trim()) {
               toast("Enter a company or shop name first.");
               return;
@@ -967,7 +1103,9 @@ function renderOnboarding() {
             if (state.wizardStep < stepsCount - 1) {
               state.wizardStep++;
               render();
-            } else {
+              return;
+            }
+            withBusy(e.currentTarget, "Creating…", async () => {
               try {
                 const cid = await createCompanyWorkspace({
                   name: w.name, legalName: w.legalName, category: w.category, operatingMode: w.mode,
@@ -981,11 +1119,11 @@ function renderOnboarding() {
                 state.error = "";
                 toast("Workspace created!");
                 render();
-              } catch (e) {
-                state.error = e.message || "Could not create workspace.";
+              } catch (err) {
+                state.error = err.message || "Could not create workspace.";
                 render();
               }
-            }
+            });
           },
         }),
       ]),
@@ -999,6 +1137,7 @@ function renderDashboard() {
   const expenses = state.expenses.reduce((s, e) => s + (e.amountMinor || 0) + (e.taxMinor || 0), 0);
   const pending = validInv.reduce((s, i) => s + Math.max(0, (i.grandTotalMinor || 0) - (i.amountPaidMinor || 0)), 0);
   const lowStock = state.products.filter((p) => p.stockQuantity <= p.lowStockThreshold);
+  const maxBar = Math.max(revenue, expenses, pending, 1);
 
   return [
     el("div", { class: "hero-banner" }, [
@@ -1007,41 +1146,54 @@ function renderDashboard() {
         el("h1", { text: `Welcome back, ${(state.user?.displayName || "Owner").split(" ")[0]}` }),
         el("p", { text: `${state.company?.name || activeLink()?.companyName || "Workspace"} · ${state.products.length} SKUs · ${state.employees.length} Staff` }),
       ]),
-      el("button", { class: "btn btn-white", onClick: openQuickSaleModal, text: "+ Quick Bill" }),
+      el("button", { class: "btn btn-white", onClick: openQuickSaleModal }, [icon("plus"), "Quick Bill"]),
     ]),
     el("div", { class: "kpi-grid" }, [
-      kpi("Total Sales", money(revenue), `${validInv.length} invoices`, "var(--blue-600)", () => go("sales")),
-      kpi("Total Expenses", money(expenses), `${state.expenses.length} entries`, "var(--emerald-700)", () => go("finance")),
-      kpi("Net Profit", money(revenue - expenses), revenue >= expenses ? "Live surplus" : "Live deficit", "var(--violet-500)", () => go("reports")),
-      kpi("Pending Dues", money(pending), "Unpaid balance", "var(--orange-500)", () => go("sales")),
+      kpi("Total Sales", money(revenue), `${validInv.length} invoices`, "var(--blue-600)", () => go("sales"), "sales"),
+      kpi("Total Expenses", money(expenses), `${state.expenses.length} entries`, "var(--crimson-700)", () => go("finance"), "finance"),
+      kpi("Net Profit", money(revenue - expenses), revenue >= expenses ? "Live surplus" : "Live deficit", "var(--emerald-700)", () => go("reports"), "trend"),
+      kpi("Pending Dues", money(pending), "Unpaid balance", "var(--orange-500)", () => go("sales"), "alert"),
     ]),
     el("div", { class: "grid-2" }, [
       el("div", { class: "card stack" }, [
         el("strong", { text: "Quick Actions" }),
         el("div", { class: "grid-3" }, [
-          el("button", { class: "quick-tile", onClick: openQuickSaleModal, text: "Quick Sale" }),
-          el("button", { class: "quick-tile", onClick: () => openProductModal(null), text: "Add Stock" }),
+          el("button", { class: "quick-tile", onClick: openQuickSaleModal }, [icon("sales", true), "Quick Sale"]),
+          el("button", { class: "quick-tile", onClick: () => openProductModal(null) }, [icon("plus", true), "Add Stock"]),
           isBarcodeEnabled()
-            ? el("button", { class: "quick-tile", onClick: () => startInventoryScan(), text: "Scan Barcode" })
-            : el("button", { class: "quick-tile", onClick: () => go("tasks"), text: "Assign Task" }),
-          el("button", { class: "quick-tile", onClick: () => go("employees"), text: "Employees" }),
-          el("button", { class: "quick-tile", onClick: () => go("finance"), text: "Expenses" }),
-          el("button", { class: "quick-tile", onClick: exportCsvReport, text: "Export CSV" }),
+            ? el("button", { class: "quick-tile", onClick: () => startInventoryScan() }, [icon("scan", true), "Scan Barcode"])
+            : el("button", { class: "quick-tile", onClick: () => go("tasks") }, [icon("tasks", true), "Assign Task"]),
+          el("button", { class: "quick-tile", onClick: () => go("employees") }, [icon("employees", true), "Employees"]),
+          el("button", { class: "quick-tile", onClick: () => go("finance") }, [icon("finance", true), "Expenses"]),
+          el("button", { class: "quick-tile", onClick: exportCsvReport }, [icon("download", true), "Export CSV"]),
         ]),
       ]),
       el("div", { class: "card stack" }, [
         el("div", { class: "row-between" }, [
-          el("strong", { text: "Low Stock Alerts" }),
-          badge(`${lowStock.length} items`, lowStock.length ? "crimson" : "emerald"),
+          el("strong", { text: "Cashflow Snapshot" }),
+          el("button", { class: "btn btn-ghost btn-sm", onClick: () => go("reports"), text: "Reports" }),
         ]),
-        lowStock.length === 0
-          ? el("p", { class: "text-sm muted", style: "margin:0", text: state.products.length ? "All stock levels look healthy." : "Add products to track stock alerts automatically." })
-          : el("div", { class: "stack" }, lowStock.slice(0, 4).map((p) =>
-              el("div", { class: "row-between" }, [
-                el("span", { class: "text-sm", text: `${p.name} (${p.sku})` }),
-                badge(`${p.stockQuantity} left`, p.stockQuantity <= 0 ? "crimson" : "amber"),
-              ])
-            )),
+        revenue === 0 && expenses === 0 && pending === 0
+          ? el("p", { class: "text-sm muted", style: "margin:0", text: "Record your first sale or expense to see your live breakdown." })
+          : el("div", { class: "stack" }, [
+              barRow("Sales", money(revenue), (revenue / maxBar) * 100, "var(--blue-600)"),
+              barRow("Expenses", money(expenses), (expenses / maxBar) * 100, "var(--crimson-500)"),
+              barRow("Pending Dues", money(pending), (pending / maxBar) * 100, "var(--orange-500)"),
+            ]),
+        el("div", { style: "border-top:1px solid var(--border);padding-top:10px" }, [
+          el("div", { class: "row-between", style: "margin-bottom:6px" }, [
+            el("strong", { text: "Low Stock Alerts" }),
+            badge(`${lowStock.length} items`, lowStock.length ? "crimson" : "emerald"),
+          ]),
+          lowStock.length === 0
+            ? el("p", { class: "text-sm muted", style: "margin:0", text: state.products.length ? "All stock levels look healthy." : "Add products to track stock alerts automatically." })
+            : el("div", { class: "stack" }, lowStock.slice(0, 3).map((p) =>
+                el("div", { class: "row-between" }, [
+                  el("span", { class: "text-sm", text: `${p.name} (${p.sku})` }),
+                  badge(`${p.stockQuantity} left`, p.stockQuantity <= 0 ? "crimson" : "amber"),
+                ])
+              )),
+        ]),
       ]),
     ]),
     el("div", { class: "card stack" }, [
@@ -1068,9 +1220,17 @@ function renderDashboard() {
   ];
 }
 
-function kpi(label, value, sub, color, onClick) {
-  return el("div", { class: "kpi-card", onClick }, [
-    el("span", { class: "kpi-label", text: label }),
+function kpi(label, value, sub, color, onClick, iconName = "trend") {
+  const interactive = typeof onClick === "function";
+  return el(interactive ? "button" : "div", {
+    class: interactive ? "kpi-card" : "kpi-card is-static",
+    type: interactive ? "button" : undefined,
+    onClick: interactive ? onClick : undefined,
+  }, [
+    el("div", { class: "kpi-head" }, [
+      el("span", { class: "kpi-label", text: label }),
+      el("span", { class: "kpi-icon", style: `background:${color}` }, [icon(iconName)]),
+    ]),
     el("span", { class: "kpi-value mono", style: `color:${color}`, text: value }),
     el("span", { class: "kpi-sub muted", text: sub }),
   ]);
@@ -1091,8 +1251,95 @@ function startInventoryScan() {
 
 function renderInventory() {
   const bEnabled = isBarcodeEnabled();
-  const q = state.productQuery.toLowerCase();
-  const list = state.products.filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q));
+  const listHost = el("div");
+
+  const drawProductList = () => {
+    const q = state.productQuery.trim().toLowerCase();
+    const list = state.products.filter((p) => !q || (p.name || "").toLowerCase().includes(q) || (p.sku || "").toLowerCase().includes(q) || (p.category || "").toLowerCase().includes(q));
+    if (state.products.length === 0) {
+      listHost.replaceChildren(
+        emptyState(
+          "No products yet",
+          bEnabled ? "Scan a product barcode or add items manually." : "Add products or service packages to track billing.",
+          bEnabled ? "Scan First Barcode" : "Add First Product",
+          bEnabled ? startInventoryScan : () => openProductModal(null)
+        )
+      );
+      return;
+    }
+    if (list.length === 0) {
+      listHost.replaceChildren(
+        emptyState(
+          "No matching products",
+          `No items match "${state.productQuery.trim()}". Try another name, SKU, or category.`,
+          "Clear Search",
+          () => { state.productQuery = ""; searchIn.value = ""; drawProductList(); searchIn.focus(); }
+        )
+      );
+      return;
+    }
+    listHost.replaceChildren(
+      el("div", { class: "card table-wrap" }, [
+        el("table", {}, [
+          el("thead", {}, [el("tr", {}, [el("th", { text: "Product" }), el("th", { text: bEnabled ? "SKU / Barcode" : "SKU" }), el("th", { text: "Stock" }), el("th", { text: "Price" }), el("th", { text: "Actions" })])]),
+          el("tbody", {}, list.map((p) =>
+            el("tr", {}, [
+              el("td", {}, [el("strong", { text: p.name }), el("div", { class: "text-xs muted", text: p.category })]),
+              el("td", { class: "mono", text: p.sku }),
+              el("td", {}, [badge(`${p.stockQuantity} ${p.unit}`, p.stockQuantity <= 0 ? "crimson" : p.stockQuantity <= p.lowStockThreshold ? "amber" : "emerald")]),
+              el("td", { class: "mono", text: money(p.sellingPriceMinor) }),
+              el("td", {}, [
+                el("div", { class: "row" }, [
+                  el("button", { class: "btn btn-outline btn-sm", onClick: () => openProductModal(p), text: "Edit" }),
+                  el("button", {
+                    class: "btn btn-outline btn-sm",
+                    onClick: () => {
+                      const qtyIn = el("input", { class: "input", type: "number", value: "1", min: "1" });
+                      const typeSel = el("select", { class: "select" }, [
+                        el("option", { value: "RESTOCK", text: "Restock (+)" }),
+                        el("option", { value: "SALE", text: "Sale (-)" }),
+                        el("option", { value: "ADJUSTMENT_OUT", text: "Adjust (-)" }),
+                      ]);
+                      openModal(`Adjust Stock · ${p.sku}`, [
+                        el("div", { class: "field" }, [el("label", { text: "Type" }), typeSel]),
+                        el("div", { class: "field" }, [el("label", { text: "Quantity" }), qtyIn]),
+                      ], [
+                        el("button", { class: "btn btn-outline", onClick: closeModal, text: "Cancel" }),
+                        el("button", {
+                          class: "btn btn-primary",
+                          text: "Apply",
+                          onClick: (e) => withBusy(e.currentTarget, "Updating…", async () => {
+                            try {
+                              await adjustStockAtomic(state.company.id, p.id, typeSel.value, Number(qtyIn.value || 0), typeSel.value, activeRole());
+                              closeModal(); toast("Stock updated.");
+                            } catch (err) { toast(err.message); }
+                          }),
+                        }),
+                      ]);
+                    },
+                    text: "Adjust",
+                  }),
+                ]),
+              ]),
+            ])
+          )),
+        ]),
+      ])
+    );
+  };
+
+  const searchIn = el("input", {
+    class: "input",
+    type: "search",
+    "aria-label": "Search inventory",
+    placeholder: bEnabled ? "Search name, SKU / barcode, or category" : "Search name, SKU, or category",
+    value: state.productQuery,
+    onInput: (e) => {
+      state.productQuery = e.target.value;
+      drawProductList();
+    },
+  });
+  drawProductList();
 
   return [
     el("div", { class: "hero-banner" }, [
@@ -1101,8 +1348,8 @@ function renderInventory() {
         el("p", { text: `${state.products.length} products · ${state.products.filter((p) => p.stockQuantity <= p.lowStockThreshold).length} low stock` }),
       ]),
       el("div", { class: "row" }, [
-        bEnabled ? el("button", { class: "btn btn-white", onClick: startInventoryScan, text: "Scan Barcode" }) : null,
-        el("button", { class: "btn btn-outline", style: "color:#fff;border-color:rgba(255,255,255,.45);background:transparent", onClick: () => openProductModal(null), text: "+ Add Product" }),
+        bEnabled ? el("button", { class: "btn btn-white", onClick: startInventoryScan }, [icon("scan"), "Scan Barcode"]) : null,
+        el("button", { class: "btn btn-outline", style: "color:#fff;border-color:rgba(255,255,255,.5);background:transparent", onClick: () => openProductModal(null) }, [icon("plus"), "Add Product"]),
       ]),
     ]),
     el("div", { class: "row" }, [
@@ -1110,67 +1357,7 @@ function renderInventory() {
       el("button", { class: `chip ${state.invTab === "movements" ? "selected" : ""}`, onClick: () => { state.invTab = "movements"; render(); }, text: `Movements (${state.movements.length})` }),
     ]),
     state.invTab === "products"
-      ? el("div", { class: "stack" }, [
-          el("input", {
-            class: "input",
-            placeholder: bEnabled ? "Search name, SKU / barcode, or category" : "Search name, SKU, or category",
-            value: state.productQuery,
-            onInput: (e) => { state.productQuery = e.target.value; render(); },
-          }),
-          list.length === 0
-            ? emptyState(
-                "No products yet",
-                bEnabled ? "Scan a product barcode or add items manually." : "Add products or service packages to track billing.",
-                bEnabled ? "Scan First Barcode" : "Add First Product",
-                bEnabled ? startInventoryScan : () => openProductModal(null)
-              )
-            : el("div", { class: "card table-wrap" }, [
-                el("table", {}, [
-                  el("thead", {}, [el("tr", {}, [el("th", { text: "Product" }), el("th", { text: bEnabled ? "SKU / Barcode" : "SKU" }), el("th", { text: "Stock" }), el("th", { text: "Price" }), el("th", { text: "Actions" })])]),
-                  el("tbody", {}, list.map((p) =>
-                    el("tr", {}, [
-                      el("td", {}, [el("strong", { text: p.name }), el("div", { class: "text-xs muted", text: p.category })]),
-                      el("td", { class: "mono", text: p.sku }),
-                      el("td", {}, [badge(`${p.stockQuantity} ${p.unit}`, p.stockQuantity <= 0 ? "crimson" : p.stockQuantity <= p.lowStockThreshold ? "amber" : "emerald")]),
-                      el("td", { class: "mono", text: money(p.sellingPriceMinor) }),
-                      el("td", {}, [
-                        el("div", { class: "row" }, [
-                          el("button", { class: "btn btn-outline btn-sm", onClick: () => openProductModal(p), text: "Edit" }),
-                          el("button", {
-                            class: "btn btn-outline btn-sm",
-                            onClick: () => {
-                              const qtyIn = el("input", { class: "input", type: "number", value: "1" });
-                              const typeSel = el("select", { class: "select" }, [
-                                el("option", { value: "RESTOCK", text: "Restock (+)" }),
-                                el("option", { value: "SALE", text: "Sale (-)" }),
-                                el("option", { value: "ADJUSTMENT_OUT", text: "Adjust (-)" }),
-                              ]);
-                              openModal(`Adjust Stock · ${p.sku}`, [
-                                el("div", { class: "field" }, [el("label", { text: "Type" }), typeSel]),
-                                el("div", { class: "field" }, [el("label", { text: "Quantity" }), qtyIn]),
-                              ], [
-                                el("button", { class: "btn btn-outline", onClick: closeModal, text: "Cancel" }),
-                                el("button", {
-                                  class: "btn btn-primary",
-                                  text: "Apply",
-                                  onClick: async () => {
-                                    try {
-                                      await adjustStockAtomic(state.company.id, p.id, typeSel.value, Number(qtyIn.value || 0), typeSel.value, activeRole());
-                                      closeModal(); toast("Stock updated.");
-                                    } catch (e) { toast(e.message); }
-                                  },
-                                }),
-                              ]);
-                            },
-                            text: "Adjust",
-                          }),
-                        ]),
-                      ]),
-                    ])
-                  )),
-                ]),
-              ]),
-        ])
+      ? el("div", { class: "stack" }, [searchIn, listHost])
       : el("div", { class: "card table-wrap" }, [
           state.movements.length === 0
             ? emptyState("No stock movements yet", "Every restock, sale deduction, and adjustment is logged here.")
@@ -1256,21 +1443,27 @@ function renderSales() {
                         !locked ? el("button", {
                           class: "btn btn-primary btn-sm",
                           text: "Pay",
-                          onClick: async () => {
+                          onClick: (e) => withBusy(e.currentTarget, "Paying…", async () => {
                             try {
                               await recordInvoicePayment(state.company.id, inv, due, activeRole());
                               toast("Payment recorded.");
-                            } catch (e) { toast(e.message); }
-                          },
+                            } catch (err) { toast(err.message); }
+                          }),
                         }) : null,
                         !locked ? el("button", {
                           class: "btn btn-ghost btn-sm",
                           style: "color:var(--crimson-700)",
                           text: "Void",
-                          onClick: async () => {
-                            try { await voidInvoice(state.company.id, inv, activeRole()); toast("Invoice voided."); }
-                            catch (e) { toast(e.message); }
-                          },
+                          onClick: () => confirmModal(
+                            `Void ${inv.invoiceNumber}?`,
+                            `This marks ${inv.invoiceNumber} (${money(inv.grandTotalMinor)}) as VOID and removes any unpaid customer balance. This cannot be undone.`,
+                            "Void Invoice",
+                            async () => {
+                              try { await voidInvoice(state.company.id, inv, activeRole()); toast(`Invoice ${inv.invoiceNumber} voided.`); }
+                              catch (err) { toast(err.message); }
+                            },
+                            true
+                          ),
                         }) : null,
                       ]),
                     ]),
@@ -1324,15 +1517,15 @@ function renderFinance() {
                 el("button", {
                   class: "btn btn-primary",
                   text: "Save Expense",
-                  onClick: async () => {
+                  onClick: (e) => withBusy(e.currentTarget, "Saving…", async () => {
                     try {
                       await recordExpense(state.company, {
                         category: cat.value, vendor: vendor.value,
                         amountMinor: parseMajorToMinor(amt.value), taxMinor: parseMajorToMinor(tax.value),
                       }, activeRole());
                       closeModal(); toast("Expense recorded.");
-                    } catch (e) { toast(e.message); }
-                  },
+                    } catch (err) { toast(err.message); }
+                  }),
                 }),
               ]);
             },
@@ -1340,9 +1533,9 @@ function renderFinance() {
         : null,
     ]),
     el("div", { class: "kpi-grid" }, [
-      kpi("Revenue", money(revenue), "Issued & paid bills", "var(--blue-600)", () => {}),
-      kpi("Expenses", money(expTotal), `${state.expenses.length} recorded`, "var(--crimson-700)", () => {}),
-      kpi("Net Profit", money(revenue - expTotal), "Live P&L", "var(--emerald-700)", () => {}),
+      kpi("Revenue", money(revenue), "Issued & paid bills", "var(--blue-600)", null, "sales"),
+      kpi("Expenses", money(expTotal), `${state.expenses.length} recorded`, "var(--crimson-700)", null, "finance"),
+      kpi("Net Profit", money(revenue - expTotal), "Live P&L", "var(--emerald-700)", null, "trend"),
     ]),
     state.expenses.length === 0
       ? emptyState("No expenses recorded yet", "Track rent, stock purchases, utilities, and salaries here.")
@@ -1390,15 +1583,15 @@ function renderEmployees() {
             el("button", {
               class: "btn btn-primary",
               text: "Save Employee",
-              onClick: async () => {
+              onClick: (e) => withBusy(e.currentTarget, "Saving…", async () => {
                 try {
                   await saveEmployee(state.company, null, {
                     employeeCode: code.value, fullName: name.value, email: email.value,
                     designation: desig.value, department: dept.value,
                   }, activeRole());
                   closeModal(); toast("Employee added.");
-                } catch (e) { toast(e.message); }
-              },
+                } catch (err) { toast(err.message); }
+              }),
             }),
           ]);
         },
@@ -1457,12 +1650,12 @@ function renderTasks() {
             el("button", {
               class: "btn btn-primary",
               text: "Create Task",
-              onClick: async () => {
+              onClick: (e) => withBusy(e.currentTarget, "Creating…", async () => {
                 try {
                   await createTask(state.company.id, { title: title.value, description: desc.value, priority: prio.value }, activeRole());
                   closeModal(); toast("Task assigned.");
-                } catch (e) { toast(e.message); }
-              },
+                } catch (err) { toast(err.message); }
+              }),
             }),
           ]);
         },
@@ -1492,16 +1685,28 @@ function renderReports() {
   const tax = state.invoices.filter((i) => i.status !== "VOID").reduce((s, i) => s + (i.taxMinor || 0), 0);
   const exp = state.expenses.reduce((s, e) => s + (e.amountMinor || 0) + (e.taxMinor || 0), 0);
   const stockVal = state.products.reduce((s, p) => s + (p.stockQuantity || 0) * (p.purchasePriceMinor || 0), 0);
+  const maxVal = Math.max(rev, tax, exp, stockVal, 1);
   return [
     el("div", { class: "row-between" }, [
       el("h2", { style: "margin:0", text: "Reports & Analytics" }),
-      el("button", { class: "btn btn-primary", onClick: exportCsvReport, text: "Export CSV" }),
+      el("button", { class: "btn btn-primary", onClick: exportCsvReport }, [icon("download"), "Export CSV"]),
     ]),
     el("div", { class: "kpi-grid" }, [
-      kpi("Gross Revenue", money(rev), "Excludes void invoices", "var(--blue-600)", () => {}),
-      kpi("Tax Collected", money(tax), state.company?.taxRegime || "TAX", "var(--violet-500)", () => {}),
-      kpi("Total Expenses", money(exp), "Recorded spend", "var(--crimson-700)", () => {}),
-      kpi("Stock Valuation", money(stockVal), "At purchase cost", "var(--emerald-700)", () => {}),
+      kpi("Gross Revenue", money(rev), "Excludes void invoices", "var(--blue-600)", null, "sales"),
+      kpi("Tax Collected", money(tax), state.company?.taxRegime || "TAX", "var(--violet-500)", null, "reports"),
+      kpi("Total Expenses", money(exp), "Recorded spend", "var(--crimson-700)", null, "finance"),
+      kpi("Stock Valuation", money(stockVal), "At purchase cost", "var(--emerald-700)", null, "inventory"),
+    ]),
+    el("div", { class: "card stack" }, [
+      el("strong", { text: "Live Financial Breakdown" }),
+      rev === 0 && exp === 0 && stockVal === 0
+        ? el("p", { class: "text-sm muted", style: "margin:0", text: "Add sales, expenses, or stock to compare totals here." })
+        : el("div", { class: "stack" }, [
+            barRow("Gross Revenue", money(rev), (rev / maxVal) * 100, "var(--blue-600)"),
+            barRow("Total Expenses", money(exp), (exp / maxVal) * 100, "var(--crimson-500)"),
+            barRow("Tax Collected", money(tax), (tax / maxVal) * 100, "var(--violet-500)"),
+            barRow("Stock Valuation", money(stockVal), (stockVal / maxVal) * 100, "var(--emerald-500)"),
+          ]),
     ]),
   ];
 }
@@ -1656,7 +1861,7 @@ function renderSettings() {
         el("button", {
           class: "btn btn-primary",
           text: "Save Settings",
-          onClick: async () => {
+          onClick: (e) => withBusy(e.currentTarget, "Saving…", async () => {
             try {
               await updateCompanySettings(c.id, {
                 name: name.value, legalName: legal.value, category: c.category, operatingMode: modeSel.value,
@@ -1666,14 +1871,25 @@ function renderSettings() {
                 fiscalYearStartMonth: c.fiscalYearStartMonth || 4, invoicePrefix: prefix.value || "INV",
               }, activeRole());
               toast("Settings saved.");
-            } catch (e) { toast(e.message); }
-          },
+            } catch (err) { toast(err.message); }
+          }),
         }),
         !hasBundledFirebaseConfig()
           ? el("button", {
               class: "btn btn-outline",
               text: "Disconnect Firebase Config",
-              onClick: () => { clearFirebaseConfig(); state.config = null; signOutUser().catch(() => {}); render(); },
+              onClick: () => confirmModal(
+                "Disconnect Firebase?",
+                "This clears the saved Firebase config from this browser and signs you out. You will need to paste it again to reconnect.",
+                "Disconnect",
+                async () => {
+                  clearFirebaseConfig();
+                  state.config = null;
+                  await signOutUser().catch(() => {});
+                  render();
+                },
+                true
+              ),
             })
           : null,
       ]),
@@ -1777,23 +1993,32 @@ function renderShell() {
     : renderDashboard();
 
   return el("div", { class: "shell" }, [
-    el("aside", { class: `sidebar ${state.sidebarOpen ? "open" : ""}` }, [
+    el("div", {
+      class: `sidebar-backdrop ${state.sidebarOpen ? "open" : ""}`,
+      "aria-hidden": "true",
+      onClick: () => { state.sidebarOpen = false; render(); },
+    }),
+    el("aside", { class: `sidebar ${state.sidebarOpen ? "open" : ""}`, "aria-label": "Main navigation" }, [
       el("div", { class: "sidebar-brand" }, [
         brandLogo(true),
         el("div", {}, [el("strong", { text: "CompanyOS" }), el("span", { text: "One Control Centre" })]),
       ]),
       el("nav", { class: "sidebar-nav" }, navItems.map(([key, label]) =>
-        el("button", { class: `nav-item ${!isEmployee && state.route === key ? "active" : ""}`, onClick: () => go(key), text: label })
+        el("button", {
+          class: `nav-item ${!isEmployee && state.route === key ? "active" : ""}`,
+          onClick: () => go(key),
+          "aria-current": !isEmployee && state.route === key ? "page" : undefined,
+        }, [icon(key), label])
       )),
       el("button", { class: "sidebar-card", onClick: openCompanySwitcher }, [
         el("small", { text: "Current Company" }),
         el("strong", { text: state.company?.name || link?.companyName || "Workspace" }),
       ]),
       !isEmployee && isAdminOrOwner()
-        ? el("button", { class: "sidebar-plan", onClick: () => go("plans"), text: "Plans & Custom Quote" })
+        ? el("button", { class: "sidebar-plan", onClick: () => go("plans") }, [icon("plans"), "Plans & Custom Quote"])
         : null,
-      el("div", { class: "sidebar-footer-row" }, [
-        el("span", { text: "Dark Mode" }),
+      el("label", { class: "sidebar-footer-row switch" }, [
+        el("span", { class: "row", style: "gap:8px" }, [icon("moon"), "Dark Mode"]),
         el("input", {
           type: "checkbox",
           checked: state.darkMode,
@@ -1804,12 +2029,16 @@ function renderShell() {
           },
         }),
       ]),
-      el("button", { class: "nav-item", style: "color:#fda4af", onClick: () => signOutUser(), text: "Logout" }),
+      el("button", { class: "nav-item", style: "color:#fda4af", onClick: () => signOutUser() }, [icon("logout"), "Logout"]),
     ]),
     el("div", { class: "main-area" }, [
       el("header", { class: "topbar" }, [
         el("div", { class: "topbar-left" }, [
-          el("button", { class: "icon-btn mobile-menu-btn", "aria-label": "Menu", onClick: () => { state.sidebarOpen = !state.sidebarOpen; render(); }, text: "☰" }),
+          el("button", {
+            class: "icon-btn mobile-menu-btn",
+            "aria-label": "Open menu",
+            onClick: () => { state.sidebarOpen = !state.sidebarOpen; render(); },
+          }, [icon("menu")]),
           el("div", { class: "topbar-title" }, [
             el("strong", { text: state.company?.name || link?.companyName || "CompanyOS" }),
             el("span", { text: isEmployee ? "Employee Portal" : `${link?.role || "OWNER"} Control Centre` }),
@@ -1820,7 +2049,7 @@ function renderShell() {
           !isEmployee
             ? el("button", {
                 class: "icon-btn",
-                "aria-label": "Notifications",
+                "aria-label": unread > 0 ? `Notifications (${unread} unread)` : "Notifications",
                 onClick: () => openModal(
                   "Notifications",
                   state.notifications.length
@@ -1833,14 +2062,20 @@ function renderShell() {
                   [el("button", { class: "btn btn-outline", onClick: closeModal, text: "Close" })]
                 ),
               }, [
-                document.createTextNode("🔔"),
+                icon("bell"),
                 unread > 0 ? el("span", { class: "badge-dot", text: String(unread) }) : null,
               ])
             : null,
         ]),
       ]),
       el("main", { class: "content" }, [
-        state.error ? el("div", { class: "alert-banner", text: state.error }) : null,
+        state.error
+          ? renderErrorBanner(
+              state.error,
+              () => { state.error = ""; detachTenantListeners(); attachTenantListeners(); render(); },
+              () => { state.error = ""; render(); }
+            )
+          : null,
         ...mainNodes,
       ]),
     ]),
@@ -1854,9 +2089,9 @@ function render() {
 
   let view;
   if (!state.config || state.showConfigEditor) view = renderConfigScreen();
-  else if (state.booting) view = el("div", { class: "loading-screen" }, [el("div", { class: "spinner" })]);
+  else if (state.booting) view = renderLoadingSkeleton();
   else if (!state.user) view = renderAuthScreen();
-  else if (!state.linksLoaded) view = el("div", { class: "loading-screen" }, [el("div", { class: "spinner" })]);
+  else if (!state.linksLoaded) view = renderLoadingSkeleton();
   else if (state.showOnboarding || !activeLink()) view = renderOnboarding();
   else view = renderShell();
 
